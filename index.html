@@ -2011,7 +2011,13 @@ route();
     }
   });
   injectSyncUI(); syncStatus(SY.token ? '已连接' : '');
-  if (SY.token && SY.ready) setTimeout(() => { if (SY.token && SY.ready) doPush(); }, 1200);
+  if (SY.token) setTimeout(async () => {
+    const local = localProgressCount();
+    if (!SY.ready) {
+      if (local > 0) { SY.ready = true; saveSY(); doPush(); }
+      else { try { await pullRemote(); } catch (e) { } }
+    } else if (local > 0) doPush();
+  }, 1200);
   if (SY.token) setTimeout(() => { syncRender(); }, 60);
 
   /* 更新页脚提示 */
