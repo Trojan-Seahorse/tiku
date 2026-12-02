@@ -627,7 +627,7 @@ function vHome() {
     <div class="section-h"><h2>章节进度</h2><span class="more">按题量排序</span></div>
     <div class="chlist">${CHAPS.slice().sort((a, b) => chStat(b).n - chStat(a).n).map(chapterBar).join('')}</div>
   </section>
-  <div class="footer">离线题库 · 进度只存本机 · 2026-11-30</div>
+  <div class="footer">本机进度 · 可选云同步 · v14</div>
   </div>${rail}</div>`;
 }
 /* ===== 练习 ===== */
@@ -1302,6 +1302,493 @@ window.addEventListener('beforeunload', e => { if (E && !E.submitted) { e.preven
 
 /* ===== 启动 ===== */
 route();
+
+</script>
+<script>window.__TIKU_SYNC__={"url":"https://zs6tp2y3.ap-southeast.insforge.app","anon":"anon_4ab2900524164e04f357a85cec63aeb4928d1a353b58ef3ebd61f6107ce77950"};</script>
+<script>
+/* ===== v14：练习 / 速刷合并 + 云同步 ===== */
+(function () {
+  'use strict';
+
+  /* ---------- 模式与共享筛选 ---------- */
+  F0.mode = F0.mode || 'practice';
+  F0.reveal = typeof F0.reveal === 'boolean' ? F0.reveal : true;
+  function normF() {
+    F0.mode = F0.mode === 'fast' ? 'fast' : 'practice';
+    F0.reveal = typeof F0.reveal === 'boolean' ? F0.reveal : true;
+  }
+  function modeName() { return F0.mode === 'fast' ? '速刷' : '练习'; }
+  function fromLabel() { return (F0.ch || '全部章节') + (F0.kp ? ' · ' + F0.kp : ''); }
+  function filterCount() { return filterObj(F0).length; }
+
+  const oldPick = pick;
+
+  /* ---------- 练习/速刷设置页 ---------- */
+  vPractice = function () {
+    normF();
+    if (P) return practiceQ();
+    clearInterval(TIMER);
+    const typeCount = { 单选: 0, 判断: 0, 多选: 0, 填空: 0 };
+    ITEMS.forEach(q => { if (typeCount[q.type] !== undefined) typeCount[q.type]++; });
+    const kps = [...new Set(ITEMS.filter(q => !F0.ch || q.ch === F0.ch).map(q => q.kp))];
+    const cnt = {}; ITEMS.forEach(q => { if (!F0.ch || q.ch === F0.ch) cnt[q.kp] = (cnt[q.kp] || 0) + 1; });
+    const kpChips = `<button class="kp ${!F0.kp ? 'on' : ''}" data-act="kp" data-kp="">全部</button>` +
+      kps.sort((a, b) => cnt[b] - cnt[a]).slice(0, 11).map(k => `<button class="kp ${F0.kp === k ? 'on' : ''}" data-act="kp" data-kp="${esc(k)}">${esc(k)} <span style="opacity:.55">${cnt[k]}</span></button>`).join('');
+    const n = filterCount();
+    const base = filterObj(Object.assign({}, F0, { type: '' }));
+    const byType = { 单选: 0, 判断: 0, 多选: 0, 填空: 0 };
+    base.forEach(q => { if (byType[q.type] !== undefined) byType[q.type]++; });
+    const keyN = filterObj(Object.assign({}, F0, { type: '', key: true, wrong: false })).length;
+    const mins = Math.round(base.reduce((a, q) => a + (q.type === '判断' ? 20 : q.type === '多选' ? 60 : 35), 0) / 60);
+    const isFast = F0.mode === 'fast';
+    const preail = `<aside class="rail">
+      <div class="rcard"><div class="rcard-h">本次范围</div>
+        <div class="rbig">${n} <small>题</small></div>
+        <div class="bar" style="margin:10px 0 10px"><i style="width:${base.length ? Math.round(n / base.length * 100) : 0}%"></i></div>
+        <div class="rrow"><span>其中重点</span><b>${keyN}</b></div>
+        <div class="rrow"><span>单选 / 判断</span><b>${byType.单选} / ${byType.判断}</b></div>
+        <div class="rrow"><span>多选 / 填空</span><b>${byType.多选} / ${byType.填空}</b></div>
+        <div class="rrow"><span>${isFast ? '速览方式' : '预计用时'}</span><b>${isFast ? (F0.reveal ? '直接显示答案' : '先想再看') : mins + ' 分钟'}</b></div>
+      </div>
+      <div class="rcard"><div class="rcard-h">建议</div><div class="tiny" style="line-height:1.9">${isFast
+        ? '速刷不判对错，只求快速过题和记答案；题卡可以跳到任意一题。'
+        : '先按章节过一轮，再用「只看重点」二轮。错题会自动进错题本，考前只刷错题本即可。'}</div></div>
+    </aside>`;
+    app.innerHTML = `
+    ${head('学习', '练习与速刷', '同一套筛选，两种形式：做题练习，或直接看答案的速刷。', `<button class="btn ghost" data-act="go" data-v="home">返回首页</button>`)}
+    <div class="pagegrid"><div class="panel">
+      <div class="field"><label>形式</label><div class="seg" id="fMode">
+        <button class="${!isFast ? 'on' : ''}" data-m="practice">做题练习</button>
+        <button class="${isFast ? 'on' : ''}" data-m="fast">答案速刷</button>
+      </div></div>
+      <div class="field"><label>快速开始</label>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button class="btn soft" data-act="preset" data-preset="hour">1 小时速刷 · 140 题</button>
+          <button class="btn soft" data-act="preset" data-preset="all">全量速刷 · ${ITEMS.length} 题</button>
+          <button class="btn soft" data-act="preset" data-preset="filter">按当前筛选速刷</button>
+        </div>
+        <div class="tiny" style="margin-top:7px">速刷只速览，不判对错；默认直接显示答案，也可以切换成“先想再看”。</div>
+      </div>
+      <div class="field"><label>章节</label>
+        <div><select class="sel" id="fCh">
+          <option value="">全部章节（${ITEMS.length} 题）</option>
+          ${CHAPS.map(c => `<option value="${esc(c)}" ${F0.ch === c ? 'selected' : ''}>${esc(c)}（${chStat(c).n}）</option>`).join('')}
+        </select></div></div>
+      <div class="field"><label>题型</label>
+        <div class="seg" id="fType">
+          <button class="${!F0.type ? 'on' : ''}" data-t="">全部</button>
+          <button class="${F0.type === '单选' ? 'on' : ''}" data-t="单选">单选 ${typeCount.单选}</button>
+          <button class="${F0.type === '判断' ? 'on' : ''}" data-t="判断">判断 ${typeCount.判断}</button>
+          <button class="${F0.type === '多选' ? 'on' : ''}" data-t="多选">多选 ${typeCount.多选}</button>
+          <button class="${F0.type === '填空' ? 'on' : ''}" data-t="填空">填空 ${typeCount.填空}</button>
+        </div></div>
+      <div class="field"><label>知识点</label><div class="kpcloud" id="kpCloud">${kpChips}</div></div>
+      <div class="field"><label>搜索</label><div><input class="search" id="fKw" placeholder="输入关键词，如 听证、查封、期限" value="${esc(F0.kw)}"></div></div>
+      <div class="field"><label>筛选</label><div class="row" style="gap:18px;flex-wrap:wrap">
+        <label class="switch"><input type="checkbox" id="fKey" ${F0.key ? 'checked' : ''}>只看重点（${ITEMS.filter(q => q.key).length}）</label>
+        <label class="switch"><input type="checkbox" id="fWrong" ${F0.wrong ? 'checked' : ''}>只看错题（${Object.keys(S.wrong).length}）</label>
+        ${isFast ? `<label class="switch"><input type="checkbox" id="fReveal" ${F0.reveal ? 'checked' : ''}>默认直接显示答案</label>` : ''}
+      </div></div>
+      <div class="startline">
+        <div class="n">${isFast ? '将速刷' : '将练习'} <b id="fN">${n}</b> 题 <span class="tiny">· ${isFast ? '不判分，只记看过' : '逐题作答，答完看解析'}</span></div>
+        <div class="row">
+          <button class="btn" data-act="random" id="fRand">${F0.random ? '随机顺序' : '顺序排列'}</button>
+          <button class="btn primary lg" data-act="start">${isFast ? '开始速刷' : '开始练习'}</button>
+        </div>
+      </div>
+    </div>${preail}</div>
+    <div class="footer">快捷键 <kbd>A</kbd>–<kbd>D</kbd> 选择 · <kbd>Enter</kbd> 提交 / 下一题 · <kbd>←</kbd><kbd>→</kbd> 翻题</div>`;
+    $('#fCh').addEventListener('change', e => { F0.ch = e.target.value; F0.kp = ''; vPractice(); });
+    $('#fType').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; F0.type = b.dataset.t; vPractice(); });
+    $('#fMode').addEventListener('click', e => {
+      const b = e.target.closest('button[data-m]'); if (!b) return;
+      F0.mode = b.dataset.m; P = null; vPractice();
+    });
+    $('#fKw').addEventListener('input', e => { F0.kw = e.target.value.trim(); $('#fN').textContent = filterCount(); });
+    $('#fKey').addEventListener('change', e => { F0.key = e.target.checked; if (e.target.checked) { F0.wrong = false; $('#fWrong').checked = false; } $('#fN').textContent = filterCount(); });
+    $('#fWrong').addEventListener('change', e => { F0.wrong = e.target.checked; if (e.target.checked) { F0.key = false; $('#fKey').checked = false; } $('#fN').textContent = filterCount(); });
+    if ($('#fReveal')) $('#fReveal').addEventListener('change', e => { F0.reveal = e.target.checked; });
+  };
+
+  /* ---------- 开始 ---------- */
+  function buildList(preset) {
+    if (preset === 'hour') return [...FAST.single, ...FAST.judge, ...FAST.multi];
+    if (preset === 'all') return ITEMS.slice();
+    return filterObj(F0);
+  }
+  startPractice = function (opts) {
+    opts = opts || {};
+    normF();
+    const mode = opts.mode || F0.mode || 'practice';
+    const preset = opts.preset || 'filter';
+    const list = buildList(preset);
+    if (!list.length) return toast('没有符合条件的题目');
+    clearInterval(TIMER);
+    const from = preset === 'hour' ? '1 小时速刷' : preset === 'all' ? '全量速刷' : fromLabel();
+    if (mode === 'fast') {
+      P = { list, idx: 0, mode: 'fast', reveal: opts.reveal == null ? F0.reveal : !!opts.reveal, from, preset, timer: opts.timer || (preset === 'hour' ? 3600 : 0), left: opts.timer || (preset === 'hour' ? 3600 : 0), start: Date.now(), visited: {}, sel: {}, done: {} };
+      S.last = Object.assign({}, F0, { id: list[0].id, mode: 'fast', preset, reveal: P.reveal });
+      save();
+      if (P.timer) TIMER = setInterval(tickP, 1000);
+    } else {
+      P = { list, idx: 0, sel: {}, done: {}, from, mode: 'practice' };
+      S.last = Object.assign({}, F0, { id: list[0].id, mode: 'practice' });
+      save();
+    }
+    practiceQ();
+  };
+
+  function tickP() {
+    if (!P || P.mode !== 'fast' || !P.timer) return;
+    P.left = P.timer - Math.floor((Date.now() - P.start) / 1000);
+    const el = $('#ptimer'); if (el) { el.textContent = fmt(P.left); el.classList.toggle('warn', P.left <= 300); }
+    if (P.left <= 0) { clearInterval(TIMER); toast('1 小时到，继续看完或回到筛选'); }
+  }
+
+  /* ---------- 会话渲染 ---------- */
+  practiceQ = function () {
+    if (!P) return vPractice();
+    if (P.mode === 'fast') return fastReview();
+    const q = P.list[P.idx];
+    const done = !!P.done[q.id], sel = P.sel[q.id] || [];
+    const answered = Object.keys(P.done).length;
+    const rightN = P.list.filter(x => P.done[x.id] && isRight(x, P.sel[x.id] || [])).length;
+    S.last = Object.assign({}, S.last || F0, { id: q.id, mode: 'practice' }); save();
+    const rail = `<aside class="rail">
+      <div class="rcard"><div class="rcard-h">本组进度<span>${answered} 已答</span></div>
+        <div class="rbig">${P.idx + 1} <small>/ ${P.list.length}</small></div>
+        <div class="bar" style="margin:10px 0 10px"><i style="width:${(P.idx + 1) / P.list.length * 100}%"></i></div>
+        <div class="rrow"><span>答对</span><b>${rightN}</b></div>
+        <div class="rrow"><span>答错</span><b>${Math.max(0, answered - rightN)}</b></div>
+      </div>
+      <div class="rcard"><div class="rcard-h">本题</div>
+        <div class="rrow"><span>章节</span><b>${esc(q.ch)}</b></div>
+        <div class="rrow"><span>知识点</span><b>${esc(q.kp)}</b></div>
+        <div class="rrow"><span>题型</span><b>${TYPE_NAME[q.type]}</b></div>
+        ${q.key ? '<div class="rrow"><span>标记</span><b style="color:var(--warn)">重点</b></div>' : ''}
+      </div>
+      <div class="rcard"><div class="rcard-h">操作</div>
+        <button class="btn soft" data-act="star">${S.star[q.id] ? '★ 取消收藏' : '☆ 收藏本题'}</button>
+        <button class="btn ghost" data-act="setup">返回筛选</button>
+      </div>
+      <div class="rcard"><div class="rcard-h">快捷键</div><div class="tiny" style="line-height:1.9">A–D 选择<br>Enter 提交 / 下一题<br>← → 翻题</div></div>
+    </aside>`;
+    app.innerHTML = `<div class="pagegrid"><div>
+    <div class="qhead">
+      <div class="l"><b>练习 第 ${P.idx + 1} 题</b><span class="dot"></span>${esc(P.from)}<span class="dot"></span>${P.list.length} 题</div>
+      <div class="row" style="gap:4px">
+        <button class="btn" data-act="prev" ${P.idx === 0 ? 'disabled' : ''}>上一题</button>
+        <button class="btn" data-act="next">下一题</button>
+        <button class="btn" data-act="palette">题卡</button>
+        <button class="star ${S.star[q.id] ? 'on' : ''}" data-act="star">${S.star[q.id] ? '★' : '☆'}</button>
+        <button class="btn ghost" data-act="setup">筛选</button>
+      </div>
+    </div>
+    <div class="progress"><i style="width:${(P.idx + 1) / P.list.length * 100}%"></i></div>
+    ${qCard(q, { done, sel })}
+    </div>${rail}</div>
+    ${palDrawer(P.list, P.idx, x => P.done[x.id] ? (isRight(x, P.sel[x.id] || []) ? 'ok' : 'bad') : (S.hist[x.id] ? 'seen' : ''), 'jumpPractice')}`;
+  };
+
+  function fastReview() {
+    const q = P.list[P.idx];
+    if (!q) return vPractice();
+    P.visited[q.id] = 1;
+    if (!S.seen[q.id]) { S.seen[q.id] = 1; save(); }
+    const labels = lettersOf(q);
+    const shown = !!P.reveal;
+    const opts = labels.map(k => `<div class="opt ${shown && ansArr(q).includes(k) ? 'ok' : ''}"><span class="k">${k}</span><span>${esc(optText(q, k))}</span></div>`).join('');
+    const answer = shown ? `<div class="answer"><b>答案：${esc(ansText(q))}</b>${q.ex ? `<div style="margin-top:6px"><b>解析：</b>${esc(q.ex)}</div>` : ''}${q.basis ? `<div class="tiny" style="margin-top:4px">依据：${esc(q.basis)}</div>` : ''}</div>`
+      : `<div class="fastact" style="grid-template-columns:1fr"><button class="btn primary" data-act="showAns">显示答案</button></div>`;
+    const rail = `<aside class="rail">
+      <div class="rcard"><div class="rcard-h">速刷进度<span>${P.visited ? Object.keys(P.visited).length : 0} 已看</span></div>
+        <div class="rbig">${P.idx + 1} <small>/ ${P.list.length}</small></div>
+        <div class="bar" style="margin:10px 0 10px"><i style="width:${(P.idx + 1) / P.list.length * 100}%"></i></div>
+        <div class="rrow"><span>范围</span><b>${esc(P.from)}</b></div>
+        <div class="rrow"><span>方式</span><b>${shown ? '直接看答案' : '先想再看'}</b></div>
+      </div>
+      <div class="rcard"><div class="rcard-h">本题</div>
+        <div class="rrow"><span>章节</span><b>${esc(q.ch)}</b></div>
+        <div class="rrow"><span>知识点</span><b>${esc(q.kp)}</b></div>
+        <div class="rrow"><span>题型</span><b>${TYPE_NAME[q.type]}</b></div>
+        ${q.key ? '<div class="rrow"><span>标记</span><b style="color:var(--warn)">重点</b></div>' : ''}
+      </div>
+      <div class="rcard"><div class="rcard-h">操作</div>
+        <button class="btn soft" data-act="star">${S.star[q.id] ? '★ 取消收藏' : '☆ 收藏本题'}</button>
+        <button class="btn" data-act="showAns">${shown ? '隐藏答案' : '显示答案'}</button>
+        <button class="btn ghost" data-act="setup">返回筛选</button>
+      </div>
+      <div class="rcard"><div class="rcard-h">快捷键</div><div class="tiny" style="line-height:1.9">← → 翻题<br>空格 显示 / 隐藏答案<br>Enter 下一题</div></div>
+    </aside>`;
+    app.innerHTML = `<div class="pagegrid"><div>
+      <div class="qhead"><div class="l"><b>速刷 第 ${P.idx + 1} 题</b><span class="dot"></span>${esc(P.from)}<span class="dot"></span>${P.list.length} 题</div>
+        <div class="row" style="gap:4px">
+          <button class="btn" data-act="prev" ${P.idx === 0 ? 'disabled' : ''}>上一题</button>
+          <button class="btn" data-act="next">下一题</button>
+          <button class="btn" data-act="palette">题卡</button>
+          <button class="star ${S.star[q.id] ? 'on' : ''}" data-act="star">${S.star[q.id] ? '★' : '☆'}</button>
+          <button class="btn ghost" data-act="setup">筛选</button>
+        </div></div>
+      <div class="progress"><i style="width:${(P.idx + 1) / P.list.length * 100}%"></i></div>
+      <article class="fastq">
+        <div class="meta" style="font-size:12px;color:var(--fg-3);display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span>${TYPE_NAME[q.type]}</span><span class="dot"></span><span>${esc(q.ch)} · ${esc(q.kp)}</span>
+          ${q.key ? '<span class="dot"></span><span style="color:var(--warn);font-weight:650">重点</span>' : ''}
+          ${P.timer ? `<span style="margin-left:auto" class="timer ${P.left <= 300 ? 'warn' : ''}" id="ptimer">${fmt(P.left)}</span>` : ''}
+        </div>
+        <div class="text">${esc(q.stem)}</div>
+        ${q.type !== '填空' ? `<div class="opts">${opts}</div>` : ''}
+        ${answer}
+        <div class="fastact">
+          <button class="btn" data-act="prev" ${P.idx === 0 ? 'disabled' : ''}>上一题</button>
+          <button class="btn primary" data-act="next">下一题</button>
+        </div>
+      </article>
+      </div>${rail}</div>
+      ${palDrawer(P.list, P.idx, x => P.visited[x.id] ? 'seen' : '', 'jumpPractice')}`;
+    const tip = document.querySelector('#drawer .pane .tiny');
+    if (tip) tip.textContent = '灰=已看过，空白=未看；点题号跳转。';
+  }
+
+  /* ---------- 导航与键盘 ---------- */
+  pick = function (k) {
+    if (P && P.mode === 'fast') return;
+    return oldPick(k);
+  };
+  nextQ = function () {
+    if (!P) return;
+    if (P.idx < P.list.length - 1) { P.idx++; return practiceQ(); }
+    if (P.mode === 'fast') return toast('已经是最后一题，可用题卡跳转');
+    const from = P.from; P = null; toast('本组已练完'); vPractice();
+  };
+  prevQ = function () { if (P && P.idx > 0) { P.idx--; practiceQ(); } };
+  resumePractice = function () {
+    const f = S.last || {};
+    normF();
+    if (f.ch !== undefined) F0 = Object.assign({}, F0, { ch: f.ch || '', type: f.type || '', kp: f.kp || '', kw: f.kw || '', key: !!f.key, wrong: !!f.wrong, random: !!f.random, mode: f.mode === 'fast' ? 'fast' : 'practice', reveal: f.reveal !== false });
+    const list = buildList(f.mode === 'fast' && f.preset ? f.preset : 'filter');
+    if (!list.length) return vPractice();
+    let idx = list.findIndex(q => q.id === f.id); if (idx < 0) idx = 0;
+    if (F0.mode === 'fast') {
+      P = { list, idx, mode: 'fast', reveal: F0.reveal, from: f.preset === 'hour' ? '1 小时速刷' : (f.ch || '全部章节'), preset: f.preset || 'filter', timer: f.preset === 'hour' ? 3600 : 0, left: 3600, start: Date.now(), visited: {}, sel: {}, done: {} };
+      if (P.timer) TIMER = setInterval(tickP, 1000);
+    } else {
+      P = { list, idx, sel: {}, done: {}, from: f.ch || '全部章节', mode: 'practice' };
+    }
+    practiceQ();
+  };
+  vFast = function () { F0.mode = 'fast'; P = null; vPractice(); };
+  startFast = function () { startPractice({ mode: 'fast', preset: 'filter' }); };
+
+  /* 速刷时键盘：左右翻题、空格显示答案、Enter 下一题 */
+  document.addEventListener('keydown', e => {
+    if (!P || P.mode !== 'fast') return;
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopImmediatePropagation(); prevQ(); }
+    else if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); nextQ(); }
+    else if (e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); P.reveal = !P.reveal; practiceQ(); }
+  }, true);
+
+  /* 旧版速刷按钮/快捷键兼容 */
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'showAns') { if (P && P.mode === 'fast') { P.reveal = !P.reveal; practiceQ(); } }
+    if (b.dataset.act === 'preset') {
+      const preset = b.dataset.preset;
+      startPractice({ mode: 'fast', preset });
+    }
+  });
+
+  /* 移除独立速刷入口，改为练习内模式 */
+  const _setNav = setNav;
+  setNav = function (view) {
+    _setNav(view);
+    if (view === 'cards') { const more = document.querySelector('#mtab [data-act="more"]'); if (more) more.classList.remove('on'); }
+  };
+  document.querySelectorAll('.side [data-view="fast"], #mtab [data-view="fast"]').forEach(b => b.remove());
+  const mtab = document.querySelector('#mtab');
+  if (mtab && !mtab.querySelector('[data-view="cards"]')) {
+    const more = mtab.querySelector('[data-act="more"]');
+    const b = document.createElement('button');
+    b.dataset.view = 'cards';
+    b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>速记';
+    if (more) mtab.insertBefore(b, more); else mtab.appendChild(b);
+  }
+
+  /* ---------- 云同步 ---------- */
+  const CFG = window.__TIKU_SYNC__ || null;
+  const SYNC_KEY = 'zf_tiku_sync_v1';
+  let SY = { token: '', refresh: '', uid: '', username: '', exp: 0, ready: false };
+  try { SY = Object.assign(SY, JSON.parse(localStorage.getItem(SYNC_KEY) || '{}')); } catch (e) { }
+  function saveSY() { try { localStorage.setItem(SYNC_KEY, JSON.stringify({ token: SY.token, refresh: SY.refresh, uid: SY.uid, username: SY.username, exp: SY.exp || 0 })); } catch (e) { } }
+  function clearSY() { SY = { token: '', refresh: '', uid: '', username: '', exp: 0, ready: false }; try { localStorage.removeItem(SYNC_KEY); } catch (e) { } }
+  function jwtExp(t) { try { const p = t.split('.')[1]; const b = atob(p.replace(/-/g, '+').replace(/_/g, '/')); const j = JSON.parse(b); return j.exp || 0; } catch (e) { return 0; } }
+  async function ensureToken() {
+    if (!SY.token) return;
+    if (!SY.refresh || (SY.exp && Date.now() / 1000 < SY.exp - 60)) return;
+    const r = await api('/api/auth/refresh?client_type=server', { method: 'POST', body: JSON.stringify({ refreshToken: SY.refresh }) });
+    if (r.ok) {
+      const j = await r.json();
+      if (j.accessToken) { SY.token = j.accessToken; SY.refresh = j.refreshToken || SY.refresh; SY.exp = jwtExp(j.accessToken); saveSY(); }
+    } else if (r.status === 401) clearSY();
+  }
+  async function sha(s) {
+    if (crypto && crypto.subtle) {
+      const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+      return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+    }
+    let h = 2166136261; for (const ch of s) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(16);
+  }
+  async function emailOf(name) { return 'u' + (await sha(name.trim().toLowerCase())).slice(0, 24) + '@tiku.local'; }
+  function api(path, opt) {
+    opt = opt || {};
+    const headers = Object.assign({ 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (opt.token || CFG.anon) }, opt.headers || {});
+    return fetch(CFG.url + path, Object.assign({}, opt, { headers }));
+  }
+  async function authCall(path, body) {
+    const r = await api(path, { method: 'POST', body: JSON.stringify(body) });
+    const txt = await r.text(); let j = null; try { j = JSON.parse(txt); } catch (e) { }
+    if (!r.ok) throw new Error((j && (j.message || j.error)) || ('HTTP ' + r.status));
+    return j;
+  }
+  function syncStatus(text) { const el = document.querySelector('#syncBadge'); if (el) el.textContent = text || ''; }
+  function syncRender() {
+    const m = document.querySelector('#syncBody'); if (!m) return;
+    if (!SY.token) {
+      m.innerHTML = `<div class="sync-note">登录后，章节练习、试卷、速刷、错题、收藏和统计会同步到云端，换手机 / 电脑后登录同一账号即可继续。</div>
+        <div class="sync-tabs"><button class="on" data-act="syncTab" data-tab="login">登录</button><button data-act="syncTab" data-tab="reg">注册</button></div>
+        <div class="field"><label>账号</label><input class="search" id="syName" placeholder="2–20 个字符，支持中文" autocomplete="username"></div>
+        <div class="field"><label>密码</label><input class="search" id="syPass" type="password" placeholder="至少 6 位" autocomplete="current-password"></div>
+        <div class="row" style="margin-top:14px"><button class="btn primary" data-act="syncLogin">登录并连接</button><button class="btn" data-act="syncReg">注册新账号</button></div>
+        <div class="tiny" style="margin-top:12px">账号仅用于本应用同步；密码由 InsForge 加密存储，本页不保存密码。</div>`;
+    } else {
+      m.innerHTML = `<div class="sync-note">已连接：<b>${esc(SY.username || '账号')}</b><br>本机进度不会自动覆盖云端；请选择方向。</div>
+        <div class="row" style="margin-top:14px;flex-wrap:wrap">
+          <button class="btn primary" data-act="syncPush">本机 → 云端</button>
+          <button class="btn" data-act="syncPull">云端 → 本机</button>
+          <button class="btn ghost" data-act="syncLogout">退出</button>
+        </div>
+        <div class="tiny" style="margin-top:12px">「本机 → 云端」覆盖云端；「云端 → 本机」覆盖本机。两端都有进度时请先确认哪边更新。</div>`;
+    }
+  }
+  function openSync() {
+    const m = document.querySelector('#syncModal'); if (!m) return;
+    m.classList.add('on'); syncRender();
+  }
+  function closeSync() { const m = document.querySelector('#syncModal'); if (m) m.classList.remove('on'); }
+  async function doAuth(kind) {
+    if (!CFG) return toast('云同步未配置');
+    const name = (document.querySelector('#syName') || {}).value || '';
+    const pass = (document.querySelector('#syPass') || {}).value || '';
+    if (!/^[\w\u4e00-\u9fa5]{2,20}$/.test(name.trim())) return toast('账号需 2–20 个字符（中文/字母/数字/下划线）');
+    if (pass.length < 6) return toast('密码至少 6 位');
+    const email = await emailOf(name);
+    try {
+      const r = await authCall(kind === 'reg' ? '/api/auth/users?client_type=server' : '/api/auth/sessions?client_type=server',
+        kind === 'reg' ? { email, password: pass, name: name.trim() } : { email, password: pass });
+      if (!r.accessToken) throw new Error('登录未返回令牌，请检查邮箱验证设置');
+      SY.token = r.accessToken; SY.refresh = r.refreshToken || ''; SY.uid = r.user && r.user.id || ''; SY.username = name.trim(); SY.exp = jwtExp(r.accessToken); SY.ready = false;
+      saveSY(); syncStatus('已连接'); toast(kind === 'reg' ? '注册成功，请选择同步方向' : '登录成功，请选择同步方向'); syncRender();
+    } catch (e) { toast('失败：' + e.message); }
+  }
+  async function fetchRemote() {
+    await ensureToken();
+    const r = await api('/api/database/records/tiku_progress?select=data,updated_at&limit=1', { token: SY.token });
+    if (r.status === 401) throw new Error('登录已过期，请重新登录');
+    if (!r.ok) throw new Error('读取云端失败 HTTP ' + r.status);
+    const a = await r.json(); return a && a[0] ? a[0] : null;
+  }
+  async function pushRemote() {
+    if (!SY.token) return;
+    await ensureToken();
+    const r0 = await api('/api/database/records/tiku_progress?select=user_id&limit=1', { token: SY.token });
+    if (!r0.ok) throw new Error('读取云端失败 HTTP ' + r0.status);
+    const rows = await r0.json();
+    const body = { data: S, updated_at: new Date().toISOString() };
+    let r;
+    if (rows && rows.length) r = await api('/api/database/records/tiku_progress?user_id=eq.' + encodeURIComponent(SY.uid), { method: 'PATCH', token: SY.token, body: JSON.stringify(body), headers: { Prefer: 'return=representation' } });
+    else r = await api('/api/database/records/tiku_progress', { method: 'POST', token: SY.token, body: JSON.stringify([Object.assign({ user_id: SY.uid }, body)]), headers: { Prefer: 'return=representation' } });
+    if (!r.ok) throw new Error('写入云端失败 HTTP ' + r.status);
+  }
+  async function pullRemote() {
+    const row = await fetchRemote(); if (!row) throw new Error('云端还没有进度');
+    SY.ready = true; SY.pulling = true;
+    S = Object.assign({}, DEF, row.data || {});
+    save(); SY.pulling = false; toast('已从云端恢复');
+    syncStatus('已连接'); if (location.hash === '#home' || !location.hash) vHome(); else if (location.hash === '#stats') vStats();
+  }
+  async function doPush() {
+    try { await pushRemote(); SY.ready = true; saveSY(); toast('已同步到云端'); }
+    catch (e) { toast('同步失败：' + e.message); }
+  }
+  async function doPull() {
+    try { await pullRemote(); }
+    catch (e) { toast('恢复失败：' + e.message); }
+  }
+  let syncTimer = null;
+  function schedulePush() {
+    if (!SY.token || !SY.ready || SY.pulling || !CFG) return;
+    clearTimeout(syncTimer); syncTimer = setTimeout(() => { pushRemote().catch(() => { }); }, 1800);
+  }
+  const _save = save;
+  save = function () { _save(); schedulePush(); };
+  function injectSyncUI() {
+    const css = document.createElement('style');
+    css.textContent = `
+      .sync-modal{position:fixed;inset:0;z-index:120;background:rgba(10,15,25,.38);display:none;align-items:center;justify-content:center;padding:18px}
+      .sync-modal.on{display:flex}
+      .sync-card{width:min(480px,100%);background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh-2);padding:22px}
+      .sync-card h2{font-size:19px;margin:0 0 4px}.sync-card .sub{font-size:12.5px;color:var(--fg-3);margin-bottom:14px}
+      .sync-note{font-size:13px;color:var(--fg-2);line-height:1.8;background:var(--surface-2);border-radius:10px;padding:12px 14px}
+      .sync-tabs{display:flex;gap:4px;margin:14px 0 4px}.sync-tabs button{padding:7px 12px;border-radius:8px;color:var(--fg-3);font-size:13px}.sync-tabs button.on{background:var(--accent-soft);color:var(--accent);font-weight:650}
+      .sync-card .field{margin-top:12px}.sync-card .field label{display:block;font-size:12px;color:var(--fg-3);margin-bottom:5px}
+      .sync-badge{font-size:10px;color:var(--ok);margin-left:auto}.sync-x{float:right;color:var(--fg-3);font-size:18px;line-height:1}
+      @media(max-width:600px){.sync-card{padding:18px}.sync-card .row .btn{flex:1}}
+    `;
+    document.head.appendChild(css);
+    const side = document.querySelector('.side');
+    if (side) {
+      const anchor = side.querySelector('[data-view="stats"]');
+      const b = document.createElement('button');
+      b.className = 'navitem'; b.dataset.act = 'sync';
+      b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 18h12a4 4 0 0 0 .7-7.9A6 6 0 0 0 7 8.5 4.5 4.5 0 0 0 6 18Z"/></svg>云同步 <span class="sync-badge" id="syncBadge"></span>';
+      if (anchor) anchor.insertAdjacentElement('afterend', b); else side.appendChild(b);
+    }
+    const sheet = document.querySelector('#sheet');
+    if (sheet) {
+      const theme = sheet.querySelector('#sheetTheme');
+      const b = document.createElement('button'); b.className = 'sitem'; b.dataset.act = 'sync'; b.textContent = '云同步';
+      if (theme) sheet.insertBefore(b, theme); else sheet.appendChild(b);
+    }
+    const div = document.createElement('div');
+    div.className = 'sync-modal'; div.id = 'syncModal';
+    div.innerHTML = `<div class="sync-card"><button class="sync-x" data-act="syncClose">×</button><h2>云同步</h2><div class="sub">账号 + 进度同步 · InsForge</div><div id="syncBody"></div></div>`;
+    document.body.appendChild(div);
+    div.addEventListener('click', e => { if (e.target.id === 'syncModal') closeSync(); });
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const act = b.dataset.act;
+    if (act === 'sync') { e.preventDefault(); openSync(); }
+    else if (act === 'syncClose') closeSync();
+    else if (act === 'syncLogin') doAuth('login');
+    else if (act === 'syncReg') doAuth('reg');
+    else if (act === 'syncPush') doPush();
+    else if (act === 'syncPull') doPull();
+    else if (act === 'syncLogout') { clearSY(); syncStatus(''); syncRender(); toast('已退出云同步'); }
+    else if (act === 'syncTab') { const tab = b.dataset.tab; document.querySelectorAll('.sync-tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === tab)); const reg = tab === 'reg'; const btn = document.querySelector('[data-act="syncLogin"]'); if (btn) { btn.textContent = reg ? '注册并连接' : '登录并连接'; btn.dataset.act = reg ? 'syncReg' : 'syncLogin'; } }
+  });
+  injectSyncUI(); syncStatus(SY.token ? '已连接' : '');
+  if (SY.token) setTimeout(() => { syncRender(); }, 60);
+
+  /* 更新页脚提示 */
+  document.querySelectorAll('.footer').forEach(el => { if (el.textContent.includes('进度只存本机')) el.textContent = '本机进度 · 可选云同步'; });
+
+  /* 重新渲染当前页，应用新模式 */
+  route();
+})();
 
 </script>
 </body>
