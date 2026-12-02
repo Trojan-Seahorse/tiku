@@ -1384,6 +1384,7 @@ route();
     F0.reveal = typeof F0.reveal === 'boolean' ? F0.reveal : true;
   }
   function modeName() { return F0.mode === 'fast' ? '速刷' : '练习'; }
+  function qNo(q) { return q && q.no != null ? q.no : (q ? q.id : ''); }
   function fromLabel() { return (F0.ch || '全部章节') + (F0.kp ? ' · ' + F0.kp : ''); }
   function filterCount() { return filterObj(F0).length; }
 
@@ -1645,7 +1646,7 @@ route();
     </aside>`;
     app.innerHTML = `<div class="pagegrid"><div>
     <div class="qhead">
-      <div class="l"><b>${isVerify ? '速刷验证 · 做题模式' : '练习'} 第 ${P.idx + 1} 题</b><span class="dot"></span>${esc(P.from)}<span class="dot"></span>${P.list.length} 题</div>
+      <div class="l"><b>${isVerify ? '速刷验证 · 做题模式' : '练习'} 第 ${qNo(q)} 题</b><span class="dot"></span>${esc(P.from)}<span class="dot"></span>本章 ${P.idx + 1} / ${P.list.length}</div>
       <div class="row" style="gap:4px">
         <button class="btn" data-act="prev" ${P.idx === 0 && !isVerify ? 'disabled' : ''}>${isVerify ? '返回速刷' : '上一题'}</button>
         <button class="btn" data-act="next">${isVerify ? '下一条' : '下一题'}</button>
@@ -1733,7 +1734,7 @@ route();
       <div class="rcard"><div class="rcard-h">提示</div><div class="tiny" style="line-height:1.9">这是回忆测试，先作答再看结果。<br>答完自动回到速刷。</div></div>
     </aside>`;
     app.innerHTML = `<div class="pagegrid"><div>
-      <div class="qhead"><div class="l"><b>速刷验证 · 做题模式</b><span class="dot"></span>${esc(q.ch)}<span class="dot"></span>第 ${P.idx + 1} / ${P.list.length} 题</div>
+      <div class="qhead"><div class="l"><b>速刷验证 · 做题模式</b><span class="dot"></span>${esc(q.ch)}<span class="dot"></span>第 ${qNo(q)} 题</div>
         <div class="row"><button class="btn ghost" data-act="verifySkip">跳过本题</button><button class="btn ghost" data-act="verifyDisable">关闭验证</button></div></div>
       <div class="progress"><i style="width:${(P.idx + 1) / P.list.length * 100}%"></i></div>
       <article class="qcard verifyq">
@@ -1806,7 +1807,7 @@ route();
       <div class="rcard"><div class="rcard-h">提示</div><div class="tiny" style="line-height:1.9">题卡可快速跳题；顶部可收藏或返回筛选。<br>← → 翻题 · 空格 显示 / 隐藏答案 · Enter 下一题</div></div>
     </aside>`;
     app.innerHTML = `<div class="pagegrid"><div>
-      <div class="qhead"><div class="l"><b>速刷 第 ${P.idx + 1} / ${P.list.length} 题</b><span class="dot"></span>${esc(P.from)}</div>
+      <div class="qhead"><div class="l"><b>速刷 第 ${qNo(q)} 题</b><span class="dot"></span>${esc(P.from)}<span class="dot"></span>本章 ${P.idx + 1} / ${P.list.length}</div>
         <div class="row" style="gap:4px">
           <button class="btn" data-act="prev" ${P.idx === 0 ? 'disabled' : ''}>上一题</button>
           <button class="btn" data-act="next">下一题</button>
