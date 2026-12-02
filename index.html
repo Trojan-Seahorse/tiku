@@ -1841,7 +1841,7 @@ route();
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     if (b.dataset.act === 'toggleVerify') { toggleSessionVerify(); return; }
-    if (b.dataset.act === 'verifyDisable') { if (P) { P.verify = false; S.verifyOn = false; P.verifyQ = null; P.verifyAtEnd = false; P.pending = []; P.scheduled = {}; save(); toast('速刷验证已关闭'); practiceQ(); } return; }
+    if (b.dataset.act === 'verifyDisable') { if (P) { if (P.verifyQ) S.verified[P.verifyQ] = 1; P.verify = false; S.verifyOn = false; P.verifyQ = null; P.verifyAtEnd = false; P.pending = []; P.scheduled = {}; save(); toast('速刷验证已关闭'); practiceQ(); } return; }
     if (b.dataset.act === 'verifyPick') { if (P && P.verifyQ) { const q = P.list.find(x => x.id === P.verifyQ); const arr = P.verifySel[q.id] || []; const k = b.dataset.k; const at = arr.indexOf(k); if (at >= 0) arr.splice(at, 1); else { if (q.type !== '多选') arr.length = 0; arr.push(k); } P.verifySel[q.id] = arr; return verifyCard(); } }
     if (b.dataset.act === 'verifySubmit') { if (P && P.verifyQ) return submitVerify(); }
     if (b.dataset.act === 'verifySkip') { if (P && P.verifyQ) { S.verified[P.verifyQ] = 1; save(); toast('已跳过验证'); finishVerify(); } return; }
