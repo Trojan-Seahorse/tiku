@@ -1315,6 +1315,59 @@ route();
     document.head.appendChild(st);
   })();
 
+  /* ---------- v15 UI：模式卡 / 双色进度 / 题卡状态 ---------- */
+  (function () {
+    const st = document.createElement('style');
+    st.textContent = `
+      .modeblock{padding:4px 0 16px;border-bottom:1px solid var(--line-2);margin-bottom:2px}
+      .modeblock-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:9px}
+      .modeblock-h b{font-size:15px;letter-spacing:.01em}
+      .modeblock-h span{font-size:11.5px;color:var(--fg-3)}
+      .modecards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+      .modecard{display:flex;gap:11px;align-items:flex-start;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-align:left;transition:.16s}
+      .modecard:hover{border-color:color-mix(in srgb,var(--accent) 38%,var(--line));background:var(--surface-2)}
+      .modecard.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 16%,transparent)}
+      .modecard .mi{width:31px;height:31px;border-radius:9px;display:grid;place-items:center;flex:none;background:var(--surface-2);font-size:16px}
+      .modecard.on .mi{background:var(--surface);color:var(--accent)}
+      .modecard b{display:block;font-size:14px;margin-bottom:2px}
+      .modecard small{display:block;font-size:11.5px;color:var(--fg-3);line-height:1.55}
+      .modecard.on small{color:var(--fg-2)}
+      .fastrange{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:9px;font-size:11.5px;color:var(--fg-3)}
+      .fastrange .chip{padding:4px 9px;border-radius:999px;background:var(--warn-soft);color:var(--warn);font-weight:600}
+      .duo-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+      .duo-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--fg-3)}
+      .duo-head b{font-size:16px;color:var(--fg);font-variant-numeric:tabular-nums}
+      .duo-track{position:relative;height:14px;background:var(--surface-3);border-radius:999px;overflow:hidden;margin:9px 0 8px}
+      .duo-track i{position:absolute;left:0;height:6px;border-radius:999px;transition:width .35s}
+      .duo-track .fast{bottom:0;background:var(--warn)}
+      .duo-track .done{top:0;background:var(--accent)}
+      .duo-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--fg-3)}
+      .duo-legend span{display:inline-flex;align-items:center;gap:5px}
+      .duo-legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
+      .duo-legend i.fast{background:var(--warn)} .duo-legend i.done{background:var(--accent)}
+      .duo-mini{position:relative;height:10px;background:var(--surface-3);border-radius:999px;overflow:hidden}
+      .duo-mini i{position:absolute;left:0;height:4px;border-radius:999px}
+      .duo-mini .fast{bottom:0;background:var(--warn)} .duo-mini .done{top:0;background:var(--accent)}
+      .chaprow .duo-mini{width:100%}
+      .statgrid.five{grid-template-columns:repeat(5,1fr)}
+      .statgrid .sm{font-size:11.5px;color:var(--fg-3);margin-top:3px}
+      .statgrid .b2{font-size:20px}
+      .sync-card-clean{padding:14px 16px}
+      .sync-card-clean .rcard-h{margin-bottom:8px}
+      .sync-card-clean .tiny{line-height:1.7}
+      .pal.p{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 36%,var(--line));color:var(--accent);font-weight:650}
+      .pal.f{background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 38%,var(--line));color:var(--warn);font-weight:650}
+      .pal.both{background:linear-gradient(135deg,var(--accent-soft) 0 50%,var(--warn-soft) 50% 100%);border-color:color-mix(in srgb,var(--accent) 28%,var(--line));color:var(--fg);font-weight:650}
+      .pal-legend{display:flex;gap:13px;flex-wrap:wrap;margin-top:14px;font-size:11.5px;color:var(--fg-3)}
+      .pal-legend span{display:inline-flex;align-items:center;gap:5px}
+      .pal-legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
+      .pal-legend i.p{background:var(--accent)} .pal-legend i.f{background:var(--warn)} .pal-legend i.b{background:linear-gradient(135deg,var(--accent) 0 50%,var(--warn) 50% 100%)}
+      .palette .pal{position:relative}
+      @media(max-width:600px){.modecards{grid-template-columns:1fr}.statgrid.five{grid-template-columns:repeat(2,1fr)}.chrow .duo-mini{display:none}}
+    `;
+    document.head.appendChild(st);
+  })();
+
   /* ---------- 模式与共享筛选 ---------- */
   F0.mode = F0.mode || 'practice';
   F0.reveal = typeof F0.reveal === 'boolean' ? F0.reveal : true;
@@ -1326,93 +1379,188 @@ route();
   function fromLabel() { return (F0.ch || '全部章节') + (F0.kp ? ' · ' + F0.kp : ''); }
   function filterCount() { return filterObj(F0).length; }
 
+  /* ---------- 做题 / 速刷双进度 ---------- */
+  function ensureProgress(force) {
+    if (!S.done || typeof S.done !== 'object') S.done = {};
+    if (!S.fast || typeof S.fast !== 'object') S.fast = {};
+    if (S._progressMigrated && !force) return;
+    for (const id in (S.hist || {})) if (S.hist[id] && !S.fast[id]) S.done[id] = 1;
+    for (const id in (S.seen || {})) if (!S.done[id] && !S.fast[id]) S.done[id] = 1;
+    if (S.last) {
+      if (S.last.mode === 'fast' && !S.lastF) S.lastF = S.last;
+      else if (S.last.mode !== 'fast' && !S.lastP) S.lastP = S.last;
+    }
+    S._progressMigrated = 1;
+  }
+  ensureProgress();
+  function progStats() {
+    let done = 0, fast = 0, both = 0;
+    for (const q of ITEMS) {
+      const d = !!(S.done && S.done[q.id]), f = !!(S.fast && S.fast[q.id]);
+      if (d) done++; if (f) fast++; if (d && f) both++;
+    }
+    return { done, fast, both, union: done + fast - both, total: ITEMS.length };
+  }
+  function chapProg(ch) {
+    const qs = ITEMS.filter(q => q.ch === ch); let done = 0, fast = 0, both = 0;
+    qs.forEach(q => { const d = !!(S.done && S.done[q.id]), f = !!(S.fast && S.fast[q.id]); if (d) done++; if (f) fast++; if (d && f) both++; });
+    return { n: qs.length, done, fast, both, union: done + fast - both, p: pct(done + fast - both, qs.length) };
+  }
+  function duoBar(done, fast, total, mini) {
+    const dp = total ? Math.round(done / total * 100) : 0;
+    const fp = total ? Math.round(fast / total * 100) : 0;
+    if (mini) return `<div class="duo-mini"><i class="fast" style="width:${fp}%"></i><i class="done" style="width:${dp}%"></i></div>`;
+    return `<div class="duo-track"><i class="fast" style="width:${fp}%"></i><i class="done" style="width:${dp}%"></i></div>`;
+  }
+  function duoLegend(done, fast, both) {
+    return `<div class="duo-legend"><span><i class="done"></i>做题（上）${done}</span><span><i class="fast"></i>速刷（下）${fast}</span>${both ? `<span>重合 ${both}</span>` : ''}</div>`;
+  }
+  function filterSig(f) { return [f.ch || '', f.type || '', f.kp || '', f.kw || '', f.key ? 1 : 0, f.wrong ? 1 : 0, f.random ? 1 : 0].join('|'); }
+  function sameFilter(a, b) { return a && filterSig(a) === filterSig(b); }
+  function lastFor(mode) { return mode === 'fast' ? S.lastF : S.lastP; }
+  function lastIndexIn(last, list) { if (!last || !last.id) return 0; const i = list.findIndex(q => q.id === last.id); return i < 0 ? 0 : i; }
+  function remember(mode, q, idx, preset, reveal) {
+    const key = mode === 'fast' ? 'lastF' : 'lastP';
+    S[key] = Object.assign({}, F0, { id: q.id, idx, mode, preset: preset || 'filter', reveal: mode === 'fast' ? !!reveal : undefined });
+  }
+
   const oldPick = pick;
+  const _mark = mark;
+  mark = function (id, ok, mode) {
+    if (mode !== 'fast') S.done[id] = 1;
+    return _mark(id, ok, mode);
+  };
+  function palState(id, cur) {
+    const d = !!(S.done && S.done[id]) || !!(cur && cur.mode === 'practice' && cur.done && cur.done[id]);
+    const f = !!(S.fast && S.fast[id]) || !!(cur && cur.mode === 'fast' && ((cur.visited && cur.visited[id]) || (S.fast && S.fast[id])));
+    if (d && f) return 'both';
+    if (d) return 'p';
+    if (f) return 'f';
+    return '';
+  }
+
+  palDrawer = function (list, idx, statusFn, act) {
+    return `<div class="drawer ${PAL ? 'on' : ''}" id="drawer">
+      <div class="mask" data-act="paletteClose"></div>
+      <div class="pane">
+        <div class="section-h" style="margin-bottom:14px"><h3>题卡</h3><span class="tiny">共 ${list.length} 题</span></div>
+        <div class="palette">${list.map((q, i) => `<button class="pal ${statusFn(q)} ${i === idx ? 'cur' : ''}" data-act="${act}" data-i="${i}">${i + 1}</button>`).join('')}</div>
+        <div class="pal-legend"><span><i class="p"></i>做过题</span><span><i class="f"></i>速刷过</span><span><i class="b"></i>两种都完成</span><span>点击题号跳转</span></div>
+      </div>
+    </div>`;
+  };
 
   /* ---------- 练习/速刷设置页 ---------- */
   vPractice = function () {
-    normF();
+    normF(); ensureProgress();
     if (P) return practiceQ();
     clearInterval(TIMER);
-    const typeCount = { 单选: 0, 判断: 0, 多选: 0, 填空: 0 };
-    ITEMS.forEach(q => { if (typeCount[q.type] !== undefined) typeCount[q.type]++; });
-    const kps = [...new Set(ITEMS.filter(q => !F0.ch || q.ch === F0.ch).map(q => q.kp))];
-    const cnt = {}; ITEMS.forEach(q => { if (!F0.ch || q.ch === F0.ch) cnt[q.kp] = (cnt[q.kp] || 0) + 1; });
-    const kpChips = `<button class="kp ${!F0.kp ? 'on' : ''}" data-act="kp" data-kp="">全部</button>` +
-      kps.sort((a, b) => cnt[b] - cnt[a]).slice(0, 11).map(k => `<button class="kp ${F0.kp === k ? 'on' : ''}" data-act="kp" data-kp="${esc(k)}">${esc(k)} <span style="opacity:.55">${cnt[k]}</span></button>`).join('');
-    const n = filterCount();
-    const base = filterObj(Object.assign({}, F0, { type: '' }));
-    const byType = { 单选: 0, 判断: 0, 多选: 0, 填空: 0 };
-    base.forEach(q => { if (byType[q.type] !== undefined) byType[q.type]++; });
-    const keyN = filterObj(Object.assign({}, F0, { type: '', key: true, wrong: false })).length;
-    const mins = Math.round(base.reduce((a, q) => a + (q.type === '判断' ? 20 : q.type === '多选' ? 60 : 35), 0) / 60);
+    const TYPES = ['单选', '判断', '多选', '填空'];
+    const typeCount = {}, byType = {};
+    TYPES.forEach(t => { typeCount[t] = filterObj(Object.assign({}, F0, { type: t })).length; byType[t] = 0; });
+    filterObj(Object.assign({}, F0, { type: '' })).forEach(q => { if (byType[q.type] !== undefined) byType[q.type]++; });
+    const n = filterObj(F0).length;
+    const keyN = filterObj(Object.assign({}, F0, { key: true, wrong: false })).length;
+    const wrongN = filterObj(Object.assign({}, F0, { wrong: true, key: false })).length;
+    const kpBase = filterObj(Object.assign({}, F0, { kp: '' }));
+    const kpMap = {}; kpBase.forEach(q => { kpMap[q.kp] = (kpMap[q.kp] || 0) + 1; });
+    const kps = [...new Set(kpBase.map(q => q.kp))].sort((a, b) => (kpMap[b] || 0) - (kpMap[a] || 0)).slice(0, 11);
+    if (F0.kp && !kps.includes(F0.kp)) kps.unshift(F0.kp);
+    const kpChips = `<button class="kp ${!F0.kp ? 'on' : ''}" data-act="kp" data-kp="">全部 <span class="ct" data-kp-total>${kpBase.length}</span></button>` +
+      kps.map(k => `<button class="kp ${F0.kp === k ? 'on' : ''}" data-act="kp" data-kp="${esc(k)}">${esc(k)} <span class="ct" data-kp="${esc(k)}">${kpMap[k] || 0}</span></button>`).join('');
+    const chCounts = {}; CHAPS.forEach(c => { chCounts[c] = filterObj(Object.assign({}, F0, { ch: c, kp: '' })).length; });
+    const chAllN = filterObj(Object.assign({}, F0, { ch: '', kp: '' })).length;
     const isFast = F0.mode === 'fast';
-    const preail = `<aside class="rail">
+    const last = lastFor(F0.mode);
+    const listForLast = filterObj(F0);
+    const resume = !!(last && sameFilter(last, F0) && (!isFast || !last.preset || last.preset === 'filter'));
+    const lastIdx = resume ? lastIndexIn(last, listForLast) : 0;
+    const mins = Math.round(filterObj(F0).reduce((a, q) => a + (q.type === '判断' ? 20 : q.type === '多选' ? 60 : 35), 0) / 60);
+    const modeCards = `<div class="modeblock"><div class="modeblock-h"><b>模式</b><span>两种模式共用下面的范围与筛选</span></div>
+      <div class="modecards" id="fMode">
+        <button class="modecard ${!isFast ? 'on' : ''}" data-m="practice"><span class="mi">✍</span><span><b>做题练习</b><small>逐题作答、提交判分，自动记录错题和正确率</small></span></button>
+        <button class="modecard ${isFast ? 'on' : ''}" data-m="fast"><span class="mi">⚡</span><span><b>答案速刷</b><small>不判对错，默认直接看答案，适合快速过题和记忆</small></span></button>
+      </div>
+      ${isFast ? `<div class="fastrange"><span>速刷范围</span><button class="chip" data-act="preset" data-preset="hour">1 小时 · 140 题</button><button class="chip" data-act="preset" data-preset="all">全量 · ${ITEMS.length} 题</button><span>当前筛选直接用下方开始</span></div>` : ''}
+    </div>`;
+    const rail = `<aside class="rail">
       <div class="rcard"><div class="rcard-h">本次范围</div>
         <div class="rbig">${n} <small>题</small></div>
-        <div class="bar" style="margin:10px 0 10px"><i style="width:${base.length ? Math.round(n / base.length * 100) : 0}%"></i></div>
-        <div class="rrow"><span>其中重点</span><b>${keyN}</b></div>
-        <div class="rrow"><span>单选 / 判断</span><b>${byType.单选} / ${byType.判断}</b></div>
-        <div class="rrow"><span>多选 / 填空</span><b>${byType.多选} / ${byType.填空}</b></div>
+        <div class="bar" style="margin:10px 0 10px"><i style="width:${listForLast.length ? Math.round(n / listForLast.length * 100) : 0}%"></i></div>
+        <div class="rrow"><span>其中重点</span><b id="rangeKey">${keyN}</b></div>
+        <div class="rrow"><span>单选 / 判断</span><b id="rangeTypeA">${byType.单选} / ${byType.判断}</b></div>
+        <div class="rrow"><span>多选 / 填空</span><b id="rangeTypeB">${byType.多选} / ${byType.填空}</b></div>
         <div class="rrow"><span>${isFast ? '速览方式' : '预计用时'}</span><b>${isFast ? (F0.reveal ? '直接显示答案' : '先想再看') : mins + ' 分钟'}</b></div>
       </div>
-      <div class="rcard"><div class="rcard-h">建议</div><div class="tiny" style="line-height:1.9">${isFast
-        ? '速刷不判对错，只求快速过题和记答案；题卡可以跳到任意一题。'
-        : '先按章节过一轮，再用「只看重点」二轮。错题会自动进错题本，考前只刷错题本即可。'}</div></div>
+      ${resume ? `<div class="rcard"><div class="rcard-h">上次位置</div><div class="rbig">第 ${lastIdx + 1} 题</div><div class="tiny" style="margin-top:4px">开始后自动从这里继续。</div></div>` : ''}
+      <div class="rcard"><div class="rcard-h">建议</div><div class="tiny" style="line-height:1.9">${isFast ? '速刷不判对错，只记“看过”；题卡里蓝色是做过、黄色是速刷过。' : '多选题按确认后再提交；错题会自动进入错题本，题卡会保留做题与速刷两种进度。'}</div></div>
     </aside>`;
     app.innerHTML = `
-    ${head('学习', '练习与速刷', '同一套筛选，两种形式：做题练习，或直接看答案的速刷。', `<button class="btn ghost" data-act="go" data-v="home">返回首页</button>`)}
+    ${head('学习', '练习与速刷', '先选模式，再选范围；同一套筛选，两种学习方式。', `<button class="btn ghost" data-act="go" data-v="home">返回首页</button>`)}
     <div class="pagegrid"><div class="panel">
-      <div class="field"><label>形式</label><div class="seg" id="fMode">
-        <button class="${!isFast ? 'on' : ''}" data-m="practice">做题练习</button>
-        <button class="${isFast ? 'on' : ''}" data-m="fast">答案速刷</button>
-      </div></div>
-      <div class="field"><label>快速开始</label>
-        <div class="row" style="gap:8px;flex-wrap:wrap">
-          <button class="btn soft" data-act="preset" data-preset="hour">1 小时速刷 · 140 题</button>
-          <button class="btn soft" data-act="preset" data-preset="all">全量速刷 · ${ITEMS.length} 题</button>
-        </div>
-        <div class="tiny" style="margin-top:7px">速刷只速览，不判对错；默认直接显示答案，也可以切换成“先想再看”。</div>
-      </div>
+      ${modeCards}
       <div class="field"><label>章节</label>
         <div><select class="sel" id="fCh">
-          <option value="">全部章节（${ITEMS.length} 题）</option>
-          ${CHAPS.map(c => `<option value="${esc(c)}" ${F0.ch === c ? 'selected' : ''}>${esc(c)}（${chStat(c).n}）</option>`).join('')}
+          <option value="">全部章节（${chAllN} 题）</option>
+          ${CHAPS.map(c => `<option value="${esc(c)}" data-ch="${esc(c)}" ${F0.ch === c ? 'selected' : ''}>${esc(c)}（${chCounts[c]}）</option>`).join('')}
         </select></div></div>
       <div class="field"><label>题型</label>
         <div class="seg" id="fType">
-          <button class="${!F0.type ? 'on' : ''}" data-t="">全部</button>
-          <button class="${F0.type === '单选' ? 'on' : ''}" data-t="单选">单选 ${typeCount.单选}</button>
-          <button class="${F0.type === '判断' ? 'on' : ''}" data-t="判断">判断 ${typeCount.判断}</button>
-          <button class="${F0.type === '多选' ? 'on' : ''}" data-t="多选">多选 ${typeCount.多选}</button>
-          <button class="${F0.type === '填空' ? 'on' : ''}" data-t="填空">填空 ${typeCount.填空}</button>
+          <button class="${!F0.type ? 'on' : ''}" data-t="">全部 <span class="ct" data-type="">${filterObj(Object.assign({}, F0, { type: '' })).length}</span></button>
+          ${TYPES.map(t => `<button class="${F0.type === t ? 'on' : ''}" data-t="${t}">${t} <span class="ct" data-type="${t}">${typeCount[t]}</span></button>`).join('')}
         </div></div>
       <div class="field"><label>知识点</label><div class="kpcloud" id="kpCloud">${kpChips}</div></div>
       <div class="field"><label>搜索</label><div><input class="search" id="fKw" placeholder="输入关键词，如 听证、查封、期限" value="${esc(F0.kw)}"></div></div>
       <div class="field"><label>筛选</label><div class="row" style="gap:18px;flex-wrap:wrap">
-        <label class="switch"><input type="checkbox" id="fKey" ${F0.key ? 'checked' : ''}>只看重点（${ITEMS.filter(q => q.key).length}）</label>
-        <label class="switch"><input type="checkbox" id="fWrong" ${F0.wrong ? 'checked' : ''}>只看错题（${Object.keys(S.wrong).length}）</label>
+        <label class="switch"><input type="checkbox" id="fKey" ${F0.key ? 'checked' : ''}>只看重点（<span id="fKeyN">${keyN}</span>）</label>
+        <label class="switch"><input type="checkbox" id="fWrong" ${F0.wrong ? 'checked' : ''}>只看错题（<span id="fWrongN">${wrongN}</span>）</label>
         ${isFast ? `<label class="switch"><input type="checkbox" id="fReveal" ${F0.reveal ? 'checked' : ''}>默认直接显示答案</label>` : ''}
       </div></div>
       <div class="startline">
-        <div class="n">${isFast ? '将速刷' : '将练习'} <b id="fN">${n}</b> 题 <span class="tiny">· ${isFast ? '不判分，只记看过' : '逐题作答，答完看解析'}</span></div>
+        <div class="n">${isFast ? '将速刷' : '将练习'} <b id="fN">${n}</b> 题 <span class="tiny">· ${isFast ? '不判分，只记看过' : '逐题作答，答完看解析'}${resume ? ` · 自动接上次第 ${lastIdx + 1} 题` : ''}</span></div>
         <div class="row">
           <button class="btn" data-act="random" id="fRand">${F0.random ? '随机顺序' : '顺序排列'}</button>
-          <button class="btn primary lg" data-act="start">${isFast ? '开始速刷' : '开始练习'}</button>
+          <button class="btn primary lg" data-act="start">${resume ? (isFast ? '继续速刷' : '继续练习') : (isFast ? '开始速刷' : '开始练习')}</button>
         </div>
       </div>
-    </div>${preail}</div>
+    </div>${rail}</div>
     <div class="footer">快捷键 <kbd>A</kbd>–<kbd>D</kbd> 选择 · <kbd>Enter</kbd> 提交 / 下一题 · <kbd>←</kbd><kbd>→</kbd> 翻题</div>`;
     $('#fCh').addEventListener('change', e => { F0.ch = e.target.value; F0.kp = ''; vPractice(); });
     $('#fType').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; F0.type = b.dataset.t; vPractice(); });
-    $('#fMode').addEventListener('click', e => {
-      const b = e.target.closest('button[data-m]'); if (!b) return;
-      F0.mode = b.dataset.m; P = null; vPractice();
-    });
-    $('#fKw').addEventListener('input', e => { F0.kw = e.target.value.trim(); $('#fN').textContent = filterCount(); });
-    $('#fKey').addEventListener('change', e => { F0.key = e.target.checked; if (e.target.checked) { F0.wrong = false; $('#fWrong').checked = false; } $('#fN').textContent = filterCount(); });
-    $('#fWrong').addEventListener('change', e => { F0.wrong = e.target.checked; if (e.target.checked) { F0.key = false; $('#fKey').checked = false; } $('#fN').textContent = filterCount(); });
+    $('#fMode').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; F0.mode = b.dataset.m; P = null; vPractice(); });
+    $('#fKw').addEventListener('input', e => { F0.kw = e.target.value.trim(); refreshSetupCounts(); });
+    $('#fKey').addEventListener('change', e => { F0.key = e.target.checked; if (e.target.checked) { F0.wrong = false; $('#fWrong').checked = false; } refreshSetupCounts(); });
+    $('#fWrong').addEventListener('change', e => { F0.wrong = e.target.checked; if (e.target.checked) { F0.key = false; $('#fKey').checked = false; } refreshSetupCounts(); });
     if ($('#fReveal')) $('#fReveal').addEventListener('change', e => { F0.reveal = e.target.checked; });
   };
+
+  function refreshSetupCounts() {
+    if (!document.querySelector('#fN')) return;
+    const n = filterObj(F0).length;
+    document.querySelectorAll('[data-type]').forEach(el => {
+      const t = el.dataset.type;
+      el.textContent = filterObj(Object.assign({}, F0, { type: t || '' })).length;
+    });
+    const kpBase = filterObj(Object.assign({}, F0, { kp: '' }));
+    document.querySelectorAll('[data-kp-total]').forEach(el => { el.textContent = kpBase.length; });
+    document.querySelectorAll('.ct[data-kp]').forEach(el => {
+      const k = el.dataset.kp; if (!k) return;
+      el.textContent = kpBase.filter(q => q.kp === k).length;
+    });
+    const keyN = filterObj(Object.assign({}, F0, { key: true, wrong: false })).length;
+    const wrongN = filterObj(Object.assign({}, F0, { wrong: true, key: false })).length;
+    const fk = document.querySelector('#fKeyN'); if (fk) fk.textContent = keyN;
+    const fw = document.querySelector('#fWrongN'); if (fw) fw.textContent = wrongN;
+    const fn = document.querySelector('#fN'); if (fn) fn.textContent = n;
+    const rk = document.querySelector('#rangeKey'); if (rk) rk.textContent = keyN;
+    const bt = { 单选: 0, 判断: 0, 多选: 0, 填空: 0 };
+    filterObj(Object.assign({}, F0, { type: '' })).forEach(q => { if (bt[q.type] !== undefined) bt[q.type]++; });
+    const rta = document.querySelector('#rangeTypeA'); if (rta) rta.textContent = `${bt.单选} / ${bt.判断}`;
+    const rtb = document.querySelector('#rangeTypeB'); if (rtb) rtb.textContent = `${bt.多选} / ${bt.填空}`;
+    document.querySelectorAll('#fCh option[data-ch]').forEach(o => {
+      const c = o.dataset.ch; o.textContent = `${c}（${filterObj(Object.assign({}, F0, { ch: c, kp: '' })).length}）`;
+    });
+  }
 
   /* ---------- 开始 ---------- */
   function buildList(preset) {
@@ -1422,21 +1570,26 @@ route();
   }
   startPractice = function (opts) {
     opts = opts || {};
-    normF();
+    normF(); ensureProgress();
     const mode = opts.mode || F0.mode || 'practice';
     const preset = opts.preset || 'filter';
     const list = buildList(preset);
     if (!list.length) return toast('没有符合条件的题目');
     clearInterval(TIMER);
     const from = preset === 'hour' ? '1 小时速刷' : preset === 'all' ? '全量速刷' : fromLabel();
+    const last = lastFor(mode);
+    let idx = 0;
+    if (last && last.id && ((preset === 'filter' && sameFilter(last, F0)) || (last.preset === preset && preset !== 'filter'))) {
+      idx = lastIndexIn(last, list);
+    }
     if (mode === 'fast') {
-      P = { list, idx: 0, mode: 'fast', reveal: opts.reveal == null ? F0.reveal : !!opts.reveal, from, preset, timer: opts.timer || (preset === 'hour' ? 3600 : 0), left: opts.timer || (preset === 'hour' ? 3600 : 0), start: Date.now(), visited: {}, sel: {}, done: {} };
-      S.last = Object.assign({}, F0, { id: list[0].id, mode: 'fast', preset, reveal: P.reveal });
+      P = { list, idx, mode: 'fast', reveal: opts.reveal == null ? F0.reveal : !!opts.reveal, from, preset, timer: opts.timer || (preset === 'hour' ? 3600 : 0), left: opts.timer || (preset === 'hour' ? 3600 : 0), start: Date.now(), visited: {}, sel: {}, done: {} };
+      remember('fast', list[idx], idx, preset, P.reveal);
       save();
       if (P.timer) TIMER = setInterval(tickP, 1000);
     } else {
-      P = { list, idx: 0, sel: {}, done: {}, from, mode: 'practice' };
-      S.last = Object.assign({}, F0, { id: list[0].id, mode: 'practice' });
+      P = { list, idx, sel: {}, done: {}, from, mode: 'practice', preset };
+      remember('practice', list[idx], idx, preset);
       save();
     }
     practiceQ();
@@ -1457,7 +1610,10 @@ route();
     const done = !!P.done[q.id], sel = P.sel[q.id] || [];
     const answered = Object.keys(P.done).length;
     const rightN = P.list.filter(x => P.done[x.id] && isRight(x, P.sel[x.id] || [])).length;
-    S.last = Object.assign({}, S.last || F0, { id: q.id, mode: 'practice' }); save();
+    let newlyDone = false;
+    Object.keys(P.done).forEach(id => { if (!S.done[id]) { S.done[id] = 1; newlyDone = true; } });
+    remember('practice', q, P.idx, P.preset || 'filter');
+    if (newlyDone) save(); else save();
     const rail = `<aside class="rail">
       <div class="rcard"><div class="rcard-h">本组进度<span>${answered} 已答</span></div>
         <div class="rbig">${P.idx + 1} <small>/ ${P.list.length}</small></div>
@@ -1481,14 +1637,18 @@ route();
     <div class="progress"><i style="width:${(P.idx + 1) / P.list.length * 100}%"></i></div>
     ${qCard(q, { done, sel })}
     </div>${rail}</div>
-    ${palDrawer(P.list, P.idx, x => P.done[x.id] ? (isRight(x, P.sel[x.id] || []) ? 'ok' : 'bad') : (S.hist[x.id] ? 'seen' : ''), 'jumpPractice')}`;
+    ${palDrawer(P.list, P.idx, x => palState(x.id, P), 'jumpPractice')}`;
   };
 
   function fastReview() {
     const q = P.list[P.idx];
     if (!q) return vPractice();
     P.visited[q.id] = 1;
-    if (!S.seen[q.id]) { S.seen[q.id] = 1; save(); }
+    let fastChanged = false;
+    if (!S.fast[q.id]) { S.fast[q.id] = 1; fastChanged = true; }
+    if (!S.seen[q.id]) { S.seen[q.id] = 1; fastChanged = true; }
+    remember('fast', q, P.idx, P.preset || 'filter', P.reveal);
+    if (fastChanged) save(); else save();
     const labels = lettersOf(q);
     const shown = !!P.reveal;
     const opts = labels.map(k => `<div class="opt ${shown && ansArr(q).includes(k) ? 'ok' : ''}"><span class="k">${k}</span><span>${esc(optText(q, k))}</span></div>`).join('');
@@ -1525,9 +1685,7 @@ route();
         ${answer}
       </article>
       </div>${rail}</div>
-      ${palDrawer(P.list, P.idx, x => P.visited[x.id] ? 'seen' : '', 'jumpPractice')}`;
-    const tip = document.querySelector('#drawer .pane .tiny');
-    if (tip) tip.textContent = '灰=已看过，空白=未看；点题号跳转。';
+      ${palDrawer(P.list, P.idx, x => palState(x.id, P), 'jumpPractice')}`;
   }
 
   /* ---------- 导航与键盘 ---------- */
@@ -1542,18 +1700,21 @@ route();
     const from = P.from; P = null; toast('本组已练完'); vPractice();
   };
   prevQ = function () { if (P && P.idx > 0) { P.idx--; practiceQ(); } };
-  resumePractice = function () {
-    const f = S.last || {};
-    normF();
-    if (f.ch !== undefined) F0 = Object.assign({}, F0, { ch: f.ch || '', type: f.type || '', kp: f.kp || '', kw: f.kw || '', key: !!f.key, wrong: !!f.wrong, random: !!f.random, mode: f.mode === 'fast' ? 'fast' : 'practice', reveal: f.reveal !== false });
-    const list = buildList(f.mode === 'fast' && f.preset ? f.preset : 'filter');
+  resumePractice = function (mode) {
+    ensureProgress();
+    mode = mode === 'fast' || mode === 'practice' ? mode : (S.lastP ? 'practice' : S.lastF ? 'fast' : F0.mode);
+    const f = lastFor(mode) || (S.last && (S.last.mode === 'fast' ? 'fast' : 'practice') === mode ? S.last : null);
+    if (!f) { F0.mode = mode; P = null; return vPractice(); }
+    F0 = Object.assign({}, F0, { ch: f.ch || '', type: f.type || '', kp: f.kp || '', kw: f.kw || '', key: !!f.key, wrong: !!f.wrong, random: !!f.random, mode, reveal: f.reveal !== false });
+    const list = buildList(f.preset || 'filter');
     if (!list.length) return vPractice();
-    let idx = list.findIndex(q => q.id === f.id); if (idx < 0) idx = 0;
-    if (F0.mode === 'fast') {
-      P = { list, idx, mode: 'fast', reveal: F0.reveal, from: f.preset === 'hour' ? '1 小时速刷' : (f.ch || '全部章节'), preset: f.preset || 'filter', timer: f.preset === 'hour' ? 3600 : 0, left: 3600, start: Date.now(), visited: {}, sel: {}, done: {} };
+    const idx = lastIndexIn(f, list);
+    clearInterval(TIMER);
+    if (mode === 'fast') {
+      P = { list, idx, mode: 'fast', reveal: f.reveal !== false, from: f.preset === 'hour' ? '1 小时速刷' : f.preset === 'all' ? '全量速刷' : (f.ch || '全部章节'), preset: f.preset || 'filter', timer: f.preset === 'hour' ? 3600 : 0, left: f.preset === 'hour' ? 3600 : 0, start: Date.now(), visited: {}, sel: {}, done: {} };
       if (P.timer) TIMER = setInterval(tickP, 1000);
     } else {
-      P = { list, idx, sel: {}, done: {}, from: f.ch || '全部章节', mode: 'practice' };
+      P = { list, idx, sel: {}, done: {}, from: f.ch || '全部章节', mode: 'practice', preset: f.preset || 'filter' };
     }
     practiceQ();
   };
@@ -1578,6 +1739,9 @@ route();
       const preset = b.dataset.preset;
       startPractice({ mode: 'fast', preset });
     }
+    if (b.dataset.act === 'resumeP') resumePractice('practice');
+    if (b.dataset.act === 'resumeF') resumePractice('fast');
+    if (b.dataset.act === 'kp') refreshSetupCounts();
   });
 
   /* 移除独立速刷入口，改为练习内模式 */
@@ -1601,7 +1765,7 @@ route();
   const SYNC_KEY = 'zf_tiku_sync_v1';
   let SY = { token: '', refresh: '', uid: '', username: '', exp: 0, ready: false, auto: true };
   try { SY = Object.assign(SY, JSON.parse(localStorage.getItem(SYNC_KEY) || '{}')); } catch (e) { }
-  function saveSY() { try { localStorage.setItem(SYNC_KEY, JSON.stringify({ token: SY.token, refresh: SY.refresh, uid: SY.uid, username: SY.username, exp: SY.exp || 0, auto: SY.auto !== false })); } catch (e) { } }
+  function saveSY() { try { localStorage.setItem(SYNC_KEY, JSON.stringify({ token: SY.token, refresh: SY.refresh, uid: SY.uid, username: SY.username, exp: SY.exp || 0, ready: !!SY.ready, auto: SY.auto !== false })); } catch (e) { } }
   function clearSY() { SY = { token: '', refresh: '', uid: '', username: '', exp: 0, ready: false, auto: true }; try { localStorage.removeItem(SYNC_KEY); } catch (e) { } }
   function jwtExp(t) { try { let p = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); p += '='.repeat((4 - p.length % 4) % 4); const j = JSON.parse(atob(p)); return j.exp || 0; } catch (e) { return 0; } }
   async function ensureToken() {
@@ -1703,6 +1867,33 @@ route();
     m.classList.add('on'); syncRender();
   }
   function closeSync() { const m = document.querySelector('#syncModal'); if (m) m.classList.remove('on'); }
+  function localProgressCount() {
+    ensureProgress();
+    return Object.keys(S.done || {}).length + Object.keys(S.fast || {}).length +
+      Object.keys(S.star || {}).length + Object.keys(S.wrong || {}).length + (S.exams || []).length +
+      Object.keys(S.hist || {}).length;
+  }
+  async function autoSyncAfterAuth(kind) {
+    try {
+      const row = await fetchRemote();
+      const local = localProgressCount();
+      if (!row) {
+        SY.ready = true; saveSY();
+        await pushRemote();
+        syncStatus('已连接'); syncRender();
+        toast(kind === 'reg' ? '注册成功，自动同步已开启' : '登录成功，自动同步已开启');
+      } else if (!local) {
+        await pullRemote();
+        toast('登录成功，已恢复云端进度');
+      } else {
+        SY.ready = false; saveSY(); syncRender();
+        toast('登录成功，请选择同步方向');
+      }
+    } catch (e) {
+      SY.ready = false; saveSY(); syncRender();
+      toast('登录成功，请选择同步方向');
+    }
+  }
   async function doAuth(kind) {
     if (!CFG) return toast('云同步未配置');
     const name = (document.querySelector('#syName') || {}).value || '';
@@ -1715,7 +1906,7 @@ route();
         kind === 'reg' ? { email, password: pass, name: name.trim() } : { email, password: pass });
       if (!r.accessToken) throw new Error('登录未返回令牌，请检查邮箱验证设置');
       SY.token = r.accessToken; SY.refresh = r.refreshToken || ''; SY.uid = r.user && r.user.id || ''; SY.username = name.trim(); SY.exp = jwtExp(r.accessToken); SY.ready = false;
-      saveSY(); syncStatus('已连接'); toast(kind === 'reg' ? '注册成功，请选择同步方向' : '登录成功，请选择同步方向'); syncRender();
+      saveSY(); syncStatus('已连接'); syncRender(); await autoSyncAfterAuth(kind);
     } catch (e) {
       let msg = e && e.message ? e.message : '网络错误';
       if (/invalid credentials/i.test(msg)) msg = '账号或密码不正确';
@@ -1745,6 +1936,7 @@ route();
     const row = await fetchRemote(); if (!row) throw new Error('云端还没有进度');
     SY.ready = true; SY.pulling = true;
     S = Object.assign({}, DEF, row.data || {});
+    S._progressMigrated = 0; ensureProgress(true);
     save(); SY.pulling = false; toast('已从云端恢复');
     syncStatus('已连接'); if (location.hash === '#home' || !location.hash) vHome(); else if (location.hash === '#stats') vStats();
   }
@@ -1819,10 +2011,82 @@ route();
     }
   });
   injectSyncUI(); syncStatus(SY.token ? '已连接' : '');
+  if (SY.token && SY.ready) setTimeout(() => { if (SY.token && SY.ready) doPush(); }, 1200);
   if (SY.token) setTimeout(() => { syncRender(); }, 60);
 
   /* 更新页脚提示 */
   document.querySelectorAll('.footer').forEach(el => { if (el.textContent.includes('进度只存本机')) el.textContent = '本机进度 · 可选云同步'; });
+
+  function chapterDualRow(ch) {
+    const c = chapProg(ch);
+    return `<button class="chrow" data-act="ch" data-ch="${esc(ch)}">
+      <div><div class="nm">${esc(ch)}</div><div class="mt">${c.n} 题 · 做题 ${c.done} · 速刷 ${c.fast}</div></div>
+      ${duoBar(c.done, c.fast, c.n, true)}
+      <div class="pc">${c.p}%</div>
+    </button>`;
+  }
+  function lastInfo(mode) {
+    const f = lastFor(mode); if (!f || !f.id) return '';
+    const list = buildList(f.preset || 'filter');
+    const idx = lastIndexIn(f, list);
+    return `第 ${idx + 1}/${list.length} 题 · ${f.ch || '全部章节'}`;
+  }
+  vHome = function () {
+    ensureProgress();
+    const p = progStats(), st = stats();
+    const wrongN = Object.keys(S.wrong).length, starN = Object.keys(S.star).length;
+    const lp = lastInfo('practice'), lf = lastInfo('fast');
+    const recent = S.exams.slice(-3).reverse();
+    const weak = CHAPS.map(ch => Object.assign({ ch }, chStat(ch))).filter(x => x.s >= 5).sort((a, b) => a.acc - b.acc)[0];
+    const rail = `<aside class="rail">
+      <div class="rcard"><div class="rcard-h">学习概览</div>
+        <div class="rrow"><span>做题完成</span><b>${p.done} / ${p.total}</b></div>
+        <div class="rrow"><span>速刷看过</span><b>${p.fast} / ${p.total}</b></div>
+        <div class="rrow"><span>综合覆盖</span><b>${p.union} / ${p.total}</b></div>
+        <div class="rrow"><span>累计正确率</span><b>${st.acc}%</b></div>
+        <div class="rrow"><span>错题待复习</span><b>${wrongN}</b></div>
+        <div class="rrow"><span>收藏</span><b>${starN}</b></div>
+      </div>
+      ${weak ? `<div class="rcard"><div class="rcard-h">薄弱章节</div><div class="rbig">${esc(weak.ch)}</div>
+        <div class="tiny" style="margin-top:4px">正确率 ${weak.acc}% · 已练 ${weak.s} 题</div>
+        <button class="btn soft" data-act="ch" data-ch="${esc(weak.ch)}">去练这一章</button></div>` : ''}
+      <div class="rcard"><div class="rcard-h">最近考试<span>${S.exams.length} 次</span></div>
+        ${recent.length ? recent.map(e => `<div class="rrow"><span>${esc(e.name)}</span><b>${e.score}</b></div>`).join('') : '<div class="tiny">还没有考试记录</div>'}
+        <button class="btn ghost" data-act="go" data-v="exam">去模考</button>
+      </div>
+    </aside>`;
+    app.innerHTML = `<div class="pagegrid"><div>
+      <section class="focus">
+        <div>
+          <div class="eyebrow">今日目标</div>
+          <h1>${lp ? '接着上次做题' : lf ? '接着上次速刷' : '开始第一组学习'}</h1>
+          <p class="lead">${lp ? `上次做题：${lp}。` : lf ? `上次速刷：${lf}。` : `题库共 ${ITEMS.length} 题，做题和速刷分别记录。`}每天 20 题，两周可以过完一轮。</p>
+          <div class="cta">
+            <button class="btn primary lg" data-act="resumeP">${lp ? '继续做题' : '开始做题'}</button>
+            <button class="btn lg" data-act="resumeF">${lf ? '继续速刷' : '答案速刷'}</button>
+            <button class="btn lg" data-act="go" data-v="bank">题库记录</button>
+          </div>
+        </div>
+        ${ring(pct(p.union, p.total))}
+      </section>
+      <div class="duo-card" style="margin-top:18px">
+        <div class="duo-head"><span>总进度（做题 / 速刷分层）</span><b>${p.union} / ${p.total}</b></div>
+        ${duoBar(p.done, p.fast, p.total)}
+        ${duoLegend(p.done, p.fast, p.both)}
+      </div>
+      <div class="kpis">
+        <div class="kpi"><b>${p.done}</b><span>做题完成 / ${p.total}</span></div>
+        <div class="kpi"><b>${p.fast}</b><span>速刷看过 / ${p.total}</span></div>
+        <div class="kpi"><b>${p.union}</b><span>综合覆盖</span></div>
+        <div class="kpi"><b>${st.acc}%</b><span>累计正确率</span></div>
+      </div>
+      <section class="section">
+        <div class="section-h"><h2>章节进度</h2><span class="more">上层蓝：做题 · 下层黄：速刷</span></div>
+        <div class="chlist">${CHAPS.slice().sort((a, b) => chStat(b).n - chStat(a).n).map(chapterDualRow).join('')}</div>
+      </section>
+      <div class="footer">本机进度 · 登录后自动同步 · v15</div>
+    </div>${rail}</div>`;
+  };
 
   function syncStatsCard() {
     const state = syncStateText();
@@ -1832,15 +2096,46 @@ route();
       <div class="tiny" style="margin-top:8px;line-height:1.8">${SY.token ? '换设备登录同一账号即可恢复进度。' : '不登录也能做题；登录后进度可跨设备。'}</div>
     </div>`;
   }
-  const _vStats = vStats;
+  function statChapterRow(ch) {
+    const c = chapProg(ch), cs = chStat(ch);
+    return `<button class="chrow" data-act="ch" data-ch="${esc(ch)}">
+      <div><div class="nm">${esc(ch)}</div><div class="mt">做题 ${c.done} · 速刷 ${c.fast} · ${c.n} 题</div></div>
+      ${duoBar(c.done, c.fast, c.n, true)}
+      <div class="pc">${cs.s ? cs.acc + '%' : '—'}</div>
+    </button>`;
+  }
   vStats = function () {
-    _vStats();
-    const rail = document.querySelector('.rail');
-    if (rail) rail.insertAdjacentHTML('afterbegin', syncStatsCard());
-    const lead = document.querySelector('.page-h .lead');
-    if (lead) lead.textContent = '按已作答题目计算；本机保存，登录后可实时同步。';
-    const fastClear = document.querySelector('[data-act="clearMode"][data-m="fast"]');
-    if (fastClear) fastClear.remove();
+    ensureProgress();
+    const p = progStats(), st = stats();
+    const exams = S.exams.slice().reverse().map(e => `<div class="res"><span class="sc ${e.score >= 85 ? 'ok' : e.score >= 60 ? 'mid' : 'low'}">${e.score}</span><span style="flex:1">${esc(e.name)}</span><span class="tiny">${e.right}/${e.total}</span><span class="tiny">${esc(e.at)}</span></div>`).join('') || '<div class="tiny">还没有考试记录</div>';
+    const chapters = CHAPS.slice().sort((a, b) => chapProg(b).n - chapProg(a).n).map(statChapterRow).join('');
+    app.innerHTML = `${head('工具', '统计', '做题与速刷分开记录；题卡中蓝=做过，黄=速刷过，双色=都完成。')}
+    <div class="pagegrid"><div>
+      <div class="statgrid">
+        <div><b>${p.done}</b><span>做题完成 / ${p.total}</span></div>
+        <div><b>${p.fast}</b><span>速刷看过 / ${p.total}</span></div>
+        <div><b>${p.union}</b><span>综合覆盖</span></div>
+        <div><b>${st.acc}%</b><span>累计正确率</span></div>
+      </div>
+      <div class="duo-card" style="margin-top:16px">
+        <div class="duo-head"><span>进度分层</span><b>${p.union} / ${p.total}</b></div>
+        ${duoBar(p.done, p.fast, p.total)}
+        ${duoLegend(p.done, p.fast, p.both)}
+      </div>
+      <div class="section"><div class="section-h"><h2>各章节</h2><span class="more">上层蓝：做题 · 下层黄：速刷</span></div>
+        <div class="chlist">${chapters}</div>
+      </div>
+    </div>
+    <aside class="rail">
+      ${syncStatsCard()}
+      <div class="rcard"><div class="rcard-h">考试记录<span>${S.exams.length} 次</span></div><div class="reslist">${exams}</div></div>
+      <div class="rcard"><div class="rcard-h">数据</div>
+        <button class="btn soft" data-act="export">导出进度</button>
+        <button class="btn ghost" data-act="import">导入进度</button>
+        <button class="btn danger" data-act="reset">重置全部</button>
+        <div class="tiny" style="margin-top:10px">做题、速刷、错题、收藏都会保存在本机；登录后自动同步。</div>
+      </div>
+    </aside></div>`;
   };
 
   /* 重新渲染当前页，应用新模式 */
