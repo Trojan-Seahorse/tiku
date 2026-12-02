@@ -2025,6 +2025,7 @@ route();
     if (!SY.token || !CFG) return false;
     if (syncBusy) { syncQueued = true; return false; }
     syncBusy = true; SY.syncing = true; syncStatus('同步中');
+    let synced = false;
     try {
       await ensureToken();
       const row = await fetchRemote();
@@ -2037,10 +2038,9 @@ route();
       }
       await pushRemote();
       S.syncedAt = Date.now();
-      save();
+      _save();
       syncStatus('已连接');
-      if (location.hash === '#home' || !location.hash) vHome();
-      else if (location.hash === '#stats') vStats();
+      synced = true;
       if (!opts.silent) toast('已同步：本机与云端已合并');
       return true;
     } catch (e) {
@@ -2049,6 +2049,10 @@ route();
       return false;
     } finally {
       syncBusy = false; SY.syncing = false; saveSY();
+      if (synced) {
+        if (location.hash === '#home' || !location.hash) vHome();
+        else if (location.hash === '#stats') vStats();
+      }
       try { syncRender(); } catch (e) { }
       if (syncQueued) { syncQueued = false; setTimeout(() => syncNow({ silent: true }), 250); }
     }
