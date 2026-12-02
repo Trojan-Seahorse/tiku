@@ -1741,7 +1741,7 @@ route();
     if (!q) return vPractice();
     if (P.verify) {
       const due = (P.pending || []).find(v => !S.verified[v.id] && v.due <= P.idx);
-      if (due) { P.verifyQ = due.id; P.verifyAtEnd = false; P.verifySel = {}; save(); return verifyCard(); }
+      if (due) { P.verifyQ = due.id; S.verified[due.id] = 1; P.verifyAtEnd = false; P.verifySel = {}; save(); return verifyCard(); }
     }
     P.visited[q.id] = 1;
     let fastChanged = false;
@@ -1800,7 +1800,7 @@ route();
     if (P.idx < P.list.length - 1) { P.idx++; return practiceQ(); }
     if (P.mode === 'fast') {
       const due = (P.pending || []).find(v => !S.verified[v.id]);
-      if (due) { P.verifyQ = due.id; P.verifyAtEnd = true; P.verifySel = {}; return verifyCard(); }
+      if (due) { P.verifyQ = due.id; S.verified[due.id] = 1; P.verifyAtEnd = true; P.verifySel = {}; save(); return verifyCard(); }
       return toast('已经是最后一题，可用题卡跳转');
     }
     const from = P.from; P = null; toast('本组已练完'); vPractice();
@@ -2039,6 +2039,8 @@ route();
       S.syncedAt = Date.now();
       save();
       syncStatus('已连接');
+      if (location.hash === '#home' || !location.hash) vHome();
+      else if (location.hash === '#stats') vStats();
       if (!opts.silent) toast('已同步：本机与云端已合并');
       return true;
     } catch (e) {
@@ -2096,7 +2098,8 @@ route();
   }
   let syncTimer = null;
   function schedulePush() {
-    if (!SY.token || !SY.auto || SY.pulling || SY.syncing || !CFG) return;
+    if (!SY.token || !SY.auto || SY.pulling || !CFG) return;
+    if (SY.syncing) { syncQueued = true; return; }
     clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow({ silent: true }), 1400);
   }
   const _save = save;
