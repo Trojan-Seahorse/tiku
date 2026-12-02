@@ -1426,6 +1426,7 @@ route();
     return `<div class="duo-legend"><span><i class="done"></i>做题完成 ${done}</span><span><i class="fast"></i>仅速刷 ${Math.max(0, fast - (both || 0))}</span><span>速刷总计 ${fast}${both ? ` · 重合 ${both} 取蓝` : ''}</span></div>`;
   }
   const VERIFY_GAP = 6; // 5 intervening fast questions; due at idx + 6
+  const VERIFY_SAMPLE = 10; // sample one fast question per 10 to avoid a 1:1 practice/fast rhythm
   function filterSig(f) { return [f.ch || '', f.type || '', f.kp || '', f.kw || '', f.key ? 1 : 0, f.wrong ? 1 : 0, f.random ? 1 : 0].join('|'); }
   function sameFilter(a, b) { return a && filterSig(a) === filterSig(b); }
   function lastFor(mode) { return mode === 'fast' ? S.lastF : S.lastP; }
@@ -1493,7 +1494,7 @@ route();
       </div>
       ${isFast ? `<div class="fastrange"><span>速刷范围</span><button class="chip" data-act="preset" data-preset="hour">1 小时 · 140 题</button><button class="chip" data-act="preset" data-preset="all">全量 · ${ITEMS.length} 题</button><span>当前筛选直接用下方开始</span></div>
         <label class="switch verifyopt"><input type="checkbox" id="fVerify" ${S.verifyOn ? 'checked' : ''}>速刷验证（可选）</label>
-        <div class="tiny verifyhint">依据间隔效应与检索练习研究，采用 5 个中间题的小间隔；速刷过的题会以做题模式复现 1 次，题量不足时按最小间隔复现，答完计入做题进度。</div>` : ''}
+        <div class="tiny verifyhint">为避免每几题就打断一次，采用“抽样 + 间隔”验证：每 10 道速刷题抽 1 道，在间隔 5 题后以做题模式复现 1 次；题量不足时按最小间隔复现，答完计入做题进度。</div>` : ''}
     </div>`;
     const rail = `<aside class="rail">
       <div class="rcard"><div class="rcard-h">本次范围</div>
@@ -1596,7 +1597,7 @@ route();
       idx = lastIndexIn(last, list);
     }
     if (mode === 'fast') {
-      P = { list, idx, mode: 'fast', reveal: opts.reveal == null ? F0.reveal : !!opts.reveal, from, preset, timer: opts.timer || (preset === 'hour' ? 3600 : 0), left: opts.timer || (preset === 'hour' ? 3600 : 0), start: Date.now(), visited: {}, sel: {}, done: {}, verify: !!S.verifyOn, verifyQ: null, verifyAtEnd: false, verifySel: {}, verifyFill: '', pending: [], scheduled: {} };
+      P = { list, idx, mode: 'fast', reveal: opts.reveal == null ? F0.reveal : !!opts.reveal, from, preset, timer: opts.timer || (preset === 'hour' ? 3600 : 0), left: opts.timer || (preset === 'hour' ? 3600 : 0), start: Date.now(), visited: {}, sel: {}, done: {}, verify: !!S.verifyOn, nextSampleAt: 0, verifyQ: null, verifyAtEnd: false, verifySel: {}, verifyFill: '', pending: [], scheduled: {} };
       remember('fast', list[idx], idx, preset, P.reveal);
       save();
       if (P.timer) TIMER = setInterval(tickP, 1000);
@@ -1676,8 +1677,10 @@ route();
       toast('速刷验证已关闭：不再安排新的验证');
     } else {
       const q = P.list[P.idx];
+      P.nextSampleAt = P.idx;
       scheduleVerify(q, P.idx);
-      toast('速刷验证已开启：当前题和后续题生效');
+      P.nextSampleAt = P.idx + VERIFY_SAMPLE;
+      toast('速刷验证已开启：当前题及后续抽样生效');
     }
     save();
     practiceQ();
@@ -1783,7 +1786,10 @@ route();
     if (!S.fast[q.id]) { S.fast[q.id] = 1; fastChanged = true; }
     if (!S.seen[q.id]) { S.seen[q.id] = 1; fastChanged = true; }
     remember('fast', q, P.idx, P.preset || 'filter', P.reveal);
-    scheduleVerify(q, P.idx);
+    if (P.verify && P.idx >= P.nextSampleAt) {
+      scheduleVerify(q, P.idx);
+      P.nextSampleAt = P.idx + VERIFY_SAMPLE;
+    }
     if (fastChanged) save(); else save();
     const labels = lettersOf(q);
     const shown = !!P.reveal;
@@ -1853,7 +1859,7 @@ route();
     const idx = lastIndexIn(f, list);
     clearInterval(TIMER);
     if (mode === 'fast') {
-      P = { list, idx, mode: 'fast', reveal: f.reveal !== false, from: f.preset === 'hour' ? '1 小时速刷' : f.preset === 'all' ? '全量速刷' : (f.ch || '全部章节'), preset: f.preset || 'filter', timer: f.preset === 'hour' ? 3600 : 0, left: f.preset === 'hour' ? 3600 : 0, start: Date.now(), visited: {}, sel: {}, done: {}, verify: !!S.verifyOn, verifyQ: null, verifyAtEnd: false, verifySel: {}, verifyFill: '', pending: [], scheduled: {} };
+      P = { list, idx, mode: 'fast', reveal: f.reveal !== false, from: f.preset === 'hour' ? '1 小时速刷' : f.preset === 'all' ? '全量速刷' : (f.ch || '全部章节'), preset: f.preset || 'filter', timer: f.preset === 'hour' ? 3600 : 0, left: f.preset === 'hour' ? 3600 : 0, start: Date.now(), visited: {}, sel: {}, done: {}, verify: !!S.verifyOn, nextSampleAt: 0, verifyQ: null, verifyAtEnd: false, verifySel: {}, verifyFill: '', pending: [], scheduled: {} };
       if (P.timer) TIMER = setInterval(tickP, 1000);
     } else {
       P = { list, idx, sel: {}, done: {}, from: f.ch || '全部章节', mode: 'practice', preset: f.preset || 'filter' };
