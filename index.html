@@ -1623,7 +1623,7 @@ route();
   try { SY = Object.assign(SY, JSON.parse(localStorage.getItem(SYNC_KEY) || '{}')); } catch (e) { }
   function saveSY() { try { localStorage.setItem(SYNC_KEY, JSON.stringify({ token: SY.token, refresh: SY.refresh, uid: SY.uid, username: SY.username, exp: SY.exp || 0 })); } catch (e) { } }
   function clearSY() { SY = { token: '', refresh: '', uid: '', username: '', exp: 0, ready: false }; try { localStorage.removeItem(SYNC_KEY); } catch (e) { } }
-  function jwtExp(t) { try { const p = t.split('.')[1]; const b = atob(p.replace(/-/g, '+').replace(/_/g, '/')); const j = JSON.parse(b); return j.exp || 0; } catch (e) { return 0; } }
+  function jwtExp(t) { try { let p = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); p += '='.repeat((4 - p.length % 4) % 4); const j = JSON.parse(atob(p)); return j.exp || 0; } catch (e) { return 0; } }
   async function ensureToken() {
     if (!SY.token) return;
     if (!SY.refresh || (SY.exp && Date.now() / 1000 < SY.exp - 60)) return;
@@ -1708,8 +1708,8 @@ route();
     const rows = await r0.json();
     const body = { data: S, updated_at: new Date().toISOString() };
     let r;
-    if (rows && rows.length) r = await api('/api/database/records/tiku_progress?user_id=eq.' + encodeURIComponent(SY.uid), { method: 'PATCH', token: SY.token, body: JSON.stringify(body), headers: { Prefer: 'return=representation' } });
-    else r = await api('/api/database/records/tiku_progress', { method: 'POST', token: SY.token, body: JSON.stringify([Object.assign({ user_id: SY.uid }, body)]), headers: { Prefer: 'return=representation' } });
+    if (rows && rows.length) r = await api('/api/database/records/tiku_progress?user_id=eq.' + encodeURIComponent(SY.uid), { method: 'PATCH', token: SY.token, body: JSON.stringify(body) });
+    else r = await api('/api/database/records/tiku_progress', { method: 'POST', token: SY.token, body: JSON.stringify([Object.assign({ user_id: SY.uid }, body)]) });
     if (!r.ok) throw new Error('写入云端失败 HTTP ' + r.status);
   }
   async function pullRemote() {
