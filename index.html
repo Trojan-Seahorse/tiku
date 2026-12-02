@@ -1786,7 +1786,7 @@ route();
   function syncStatsCard() {
     const state = syncStateText();
     return `<div class="rcard" id="liveSyncCard"><div class="rcard-h">实时同步<span>${state}</span></div>
-      <label class="switch"><input type="checkbox" id="liveSyncToggle" ${SY.auto ? 'checked' : ''} ${SY.token ? '' : 'disabled'}>实时同步（每次答题自动上传）</label>
+      <label class="switch"><input type="checkbox" id="liveSyncToggle" ${SY.token && SY.auto ? 'checked' : ''} ${SY.token ? '' : 'disabled'}>实时同步（每次答题自动上传）</label>
       <button class="btn soft" data-act="sync">${SY.token ? '管理账号 / 立即同步' : '登录并开启同步'}</button>
       <div class="tiny" style="margin-top:8px;line-height:1.8">${SY.token ? '换设备登录同一账号即可恢复进度。' : '不登录也能做题；登录后进度可跨设备。'}</div>
     </div>`;
