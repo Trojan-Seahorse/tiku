@@ -1310,6 +1310,13 @@ route();
 (function () {
   'use strict';
 
+  /* ---------- 移动端题目头部 ---------- */
+  (function () {
+    const st = document.createElement('style');
+    st.textContent = '@media(max-width:980px){.qhead{flex-wrap:wrap}.qhead>.row{width:100%;justify-content:flex-start;gap:6px;flex-wrap:wrap}.qhead>.row .btn{padding:0 10px;height:36px}}';
+    document.head.appendChild(st);
+  })();
+
   /* ---------- 模式与共享筛选 ---------- */
   F0.mode = F0.mode || 'practice';
   F0.reveal = typeof F0.reveal === 'boolean' ? F0.reveal : true;
