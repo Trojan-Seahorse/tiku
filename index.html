@@ -1337,17 +1337,17 @@ route();
       .duo-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
       .duo-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--fg-3)}
       .duo-head b{font-size:16px;color:var(--fg);font-variant-numeric:tabular-nums}
-      .duo-track{position:relative;height:14px;background:var(--surface-3);border-radius:999px;overflow:hidden;margin:9px 0 8px}
-      .duo-track i{position:absolute;left:0;height:6px;border-radius:999px;transition:width .35s}
-      .duo-track .fast{bottom:0;background:var(--warn)}
-      .duo-track .done{top:0;background:var(--accent)}
+      .duo-track{display:flex;height:12px;background:var(--surface-3);border-radius:999px;overflow:hidden;margin:9px 0 8px}
+      .duo-track i{height:100%;flex:none;transition:width .35s}
+      .duo-track .done{background:var(--accent)}
+      .duo-track .fast{background:var(--warn)}
       .duo-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--fg-3)}
       .duo-legend span{display:inline-flex;align-items:center;gap:5px}
       .duo-legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
       .duo-legend i.fast{background:var(--warn)} .duo-legend i.done{background:var(--accent)}
-      .duo-mini{position:relative;height:10px;background:var(--surface-3);border-radius:999px;overflow:hidden}
-      .duo-mini i{position:absolute;left:0;height:4px;border-radius:999px}
-      .duo-mini .fast{bottom:0;background:var(--warn)} .duo-mini .done{top:0;background:var(--accent)}
+      .duo-mini{display:flex;height:8px;background:var(--surface-3);border-radius:999px;overflow:hidden}
+      .duo-mini i{height:100%;flex:none}
+      .duo-mini .done{background:var(--accent)} .duo-mini .fast{background:var(--warn)}
       .chaprow .duo-mini{width:100%}
       .statgrid.five{grid-template-columns:repeat(5,1fr)}
       .statgrid .sm{font-size:11.5px;color:var(--fg-3);margin-top:3px}
@@ -1363,7 +1363,10 @@ route();
       .pal-legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
       .pal-legend i.p{background:var(--accent)} .pal-legend i.f{background:var(--warn)} .pal-legend i.b{background:linear-gradient(135deg,var(--accent) 0 50%,var(--warn) 50% 100%)}
       .palette .pal{position:relative}
-      @media(max-width:600px){.modecards{grid-template-columns:1fr}.statgrid.five{grid-template-columns:repeat(2,1fr)}.chrow .duo-mini{display:none}}
+      @media(max-width:600px){.modecards{grid-template-columns:1fr}.statgrid.five{grid-template-columns:repeat(2,1fr)}
+        .chrow{grid-template-columns:1fr 46px;row-gap:6px}
+        .chrow .duo-mini{display:flex;grid-column:1/-1;grid-row:2;width:100%;margin-top:2px}
+        .chrow .pc{display:block;grid-column:2;grid-row:1}}
     `;
     document.head.appendChild(st);
   })();
@@ -1399,21 +1402,21 @@ route();
       const d = !!(S.done && S.done[q.id]), f = !!(S.fast && S.fast[q.id]);
       if (d) done++; if (f) fast++; if (d && f) both++;
     }
-    return { done, fast, both, union: done + fast - both, total: ITEMS.length };
+    return { done, fast, both, fastOnly: fast - both, union: done + fast - both, total: ITEMS.length };
   }
   function chapProg(ch) {
     const qs = ITEMS.filter(q => q.ch === ch); let done = 0, fast = 0, both = 0;
     qs.forEach(q => { const d = !!(S.done && S.done[q.id]), f = !!(S.fast && S.fast[q.id]); if (d) done++; if (f) fast++; if (d && f) both++; });
-    return { n: qs.length, done, fast, both, union: done + fast - both, p: pct(done + fast - both, qs.length) };
+    return { n: qs.length, done, fast, both, fastOnly: fast - both, union: done + fast - both, p: pct(done + fast - both, qs.length) };
   }
-  function duoBar(done, fast, total, mini) {
+  function duoBar(done, fast, total, both, mini) {
     const dp = total ? Math.round(done / total * 100) : 0;
-    const fp = total ? Math.round(fast / total * 100) : 0;
-    if (mini) return `<div class="duo-mini"><i class="fast" style="width:${fp}%"></i><i class="done" style="width:${dp}%"></i></div>`;
-    return `<div class="duo-track"><i class="fast" style="width:${fp}%"></i><i class="done" style="width:${dp}%"></i></div>`;
+    const fp = total ? Math.round(Math.max(0, fast - (both || 0)) / total * 100) : 0;
+    const cls = mini ? 'duo-mini' : 'duo-track';
+    return `<div class="${cls}"><i class="done" style="width:${dp}%"></i><i class="fast" style="width:${fp}%"></i></div>`;
   }
   function duoLegend(done, fast, both) {
-    return `<div class="duo-legend"><span><i class="done"></i>做题（上）${done}</span><span><i class="fast"></i>速刷（下）${fast}</span>${both ? `<span>重合 ${both}</span>` : ''}</div>`;
+    return `<div class="duo-legend"><span><i class="done"></i>做题完成 ${done}</span><span><i class="fast"></i>仅速刷 ${Math.max(0, fast - (both || 0))}</span><span>速刷总计 ${fast}${both ? ` · 重合 ${both} 取蓝` : ''}</span></div>`;
   }
   function filterSig(f) { return [f.ch || '', f.type || '', f.kp || '', f.kw || '', f.key ? 1 : 0, f.wrong ? 1 : 0, f.random ? 1 : 0].join('|'); }
   function sameFilter(a, b) { return a && filterSig(a) === filterSig(b); }
@@ -1421,7 +1424,7 @@ route();
   function lastIndexIn(last, list) { if (!last || !last.id) return 0; const i = list.findIndex(q => q.id === last.id); return i < 0 ? 0 : i; }
   function remember(mode, q, idx, preset, reveal) {
     const key = mode === 'fast' ? 'lastF' : 'lastP';
-    S[key] = Object.assign({}, F0, { id: q.id, idx, mode, preset: preset || 'filter', reveal: mode === 'fast' ? !!reveal : undefined });
+    S[key] = Object.assign({}, F0, { id: q.id, idx, mode, preset: preset || 'filter', at: Date.now(), reveal: mode === 'fast' ? !!reveal : undefined });
   }
 
   const oldPick = pick;
@@ -1433,7 +1436,6 @@ route();
   function palState(id, cur) {
     const d = !!(S.done && S.done[id]) || !!(cur && cur.mode === 'practice' && cur.done && cur.done[id]);
     const f = !!(S.fast && S.fast[id]) || !!(cur && cur.mode === 'fast' && ((cur.visited && cur.visited[id]) || (S.fast && S.fast[id])));
-    if (d && f) return 'both';
     if (d) return 'p';
     if (f) return 'f';
     return '';
@@ -1445,7 +1447,7 @@ route();
       <div class="pane">
         <div class="section-h" style="margin-bottom:14px"><h3>题卡</h3><span class="tiny">共 ${list.length} 题</span></div>
         <div class="palette">${list.map((q, i) => `<button class="pal ${statusFn(q)} ${i === idx ? 'cur' : ''}" data-act="${act}" data-i="${i}">${i + 1}</button>`).join('')}</div>
-        <div class="pal-legend"><span><i class="p"></i>做过题</span><span><i class="f"></i>速刷过</span><span><i class="b"></i>两种都完成</span><span>点击题号跳转</span></div>
+        <div class="pal-legend"><span><i class="p"></i>做题完成</span><span><i class="f"></i>仅速刷</span><span>两者都有取蓝色</span><span>点击题号跳转</span></div>
       </div>
     </div>`;
   };
@@ -1763,10 +1765,10 @@ route();
   /* ---------- 云同步 ---------- */
   const CFG = window.__TIKU_SYNC__ || null;
   const SYNC_KEY = 'zf_tiku_sync_v1';
-  let SY = { token: '', refresh: '', uid: '', username: '', exp: 0, ready: false, auto: true };
+  let SY = { token: '', refresh: '', uid: '', username: '', exp: 0, ready: false, auto: true, syncing: false };
   try { SY = Object.assign(SY, JSON.parse(localStorage.getItem(SYNC_KEY) || '{}')); } catch (e) { }
-  function saveSY() { try { localStorage.setItem(SYNC_KEY, JSON.stringify({ token: SY.token, refresh: SY.refresh, uid: SY.uid, username: SY.username, exp: SY.exp || 0, ready: !!SY.ready, auto: SY.auto !== false })); } catch (e) { } }
-  function clearSY() { SY = { token: '', refresh: '', uid: '', username: '', exp: 0, ready: false, auto: true }; try { localStorage.removeItem(SYNC_KEY); } catch (e) { } }
+  function saveSY() { try { localStorage.setItem(SYNC_KEY, JSON.stringify({ token: SY.token, refresh: SY.refresh, uid: SY.uid, username: SY.username, exp: SY.exp || 0, auto: SY.auto !== false })); } catch (e) { } }
+  function clearSY() { SY = { token: '', refresh: '', uid: '', username: '', exp: 0, ready: false, auto: true, syncing: false }; try { localStorage.removeItem(SYNC_KEY); } catch (e) { } }
   function jwtExp(t) { try { let p = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); p += '='.repeat((4 - p.length % 4) % 4); const j = JSON.parse(atob(p)); return j.exp || 0; } catch (e) { return 0; } }
   async function ensureToken() {
     if (!SY.token) return;
@@ -1838,7 +1840,7 @@ route();
   let syncTab = 'login';
   function syncStateText() {
     if (!SY.token) return '未登录';
-    if (!SY.ready) return '待选择方向';
+    if (SY.syncing) return '同步中';
     return SY.auto ? '已开启' : '已暂停';
   }
   function syncRender() {
@@ -1850,16 +1852,15 @@ route();
         <div class="field"><label>账号</label><input class="search" id="syName" placeholder="2–20 个字符，支持中文" autocomplete="username"></div>
         <div class="field"><label>密码</label><input class="search" id="syPass" type="password" placeholder="至少 6 位" autocomplete="current-password"></div>
         <div class="row" style="margin-top:14px"><button class="btn primary" data-act="${reg ? 'syncReg' : 'syncLogin'}">${reg ? '注册并进入' : '登录并进入'}</button></div>
-        <div class="tiny" style="margin-top:12px">账号仅用于本应用同步；密码由 InsForge 加密存储，本页不保存密码。若账号不存在，可直接重新注册，本机进度不会丢失。</div>`;
+        <div class="tiny" style="margin-top:12px">账号仅用于本应用同步；密码由 InsForge 加密存储，本页不保存密码。登录后会自动合并本机和云端进度，不再需要选择方向。</div>`;
     } else {
-      m.innerHTML = `<div class="sync-note">已连接：<b>${esc(SY.username || '账号')}</b><br>实时同步：<b>${syncStateText()}</b>。首次连接请先选择一次同步方向。</div>
-        <label class="switch" style="margin-top:14px"><input type="checkbox" id="liveSyncModal" ${SY.auto ? 'checked' : ''}>实时同步（每次答题自动上传）</label>
+      m.innerHTML = `<div class="sync-note">已连接：<b>${esc(SY.username || '账号')}</b><br>自动同步：<b>${syncStateText()}</b>。本机与云端按题目记录合并，已有的做题、速刷、错题和收藏不会被空进度覆盖。</div>
+        <label class="switch" style="margin-top:14px"><input type="checkbox" id="liveSyncModal" ${SY.auto ? 'checked' : ''}>自动同步（答题后自动上传）</label>
         <div class="row" style="margin-top:14px;flex-wrap:wrap">
-          <button class="btn primary" data-act="syncPush">本机 → 云端</button>
-          <button class="btn" data-act="syncPull">云端 → 本机</button>
+          <button class="btn primary" data-act="syncNow">立即同步</button>
           <button class="btn ghost" data-act="syncLogout">退出</button>
         </div>
-        <div class="tiny" style="margin-top:12px">「本机 → 云端」覆盖云端；「云端 → 本机」覆盖本机。两端都有进度时请先确认哪边更新。</div>`;
+        <div class="tiny" style="margin-top:12px">登录和每次答题都会自动执行“拉取云端 → 合并本机 → 上传合并结果”。</div>`;
     }
   }
   function openSync() {
@@ -1873,26 +1874,77 @@ route();
       Object.keys(S.star || {}).length + Object.keys(S.wrong || {}).length + (S.exams || []).length +
       Object.keys(S.hist || {}).length;
   }
-  async function autoSyncAfterAuth(kind) {
-    try {
-      const row = await fetchRemote();
-      const local = localProgressCount();
-      if (!row) {
-        SY.ready = true; saveSY();
-        await pushRemote();
-        syncStatus('已连接'); syncRender();
-        toast(kind === 'reg' ? '注册成功，自动同步已开启' : '登录成功，自动同步已开启');
-      } else if (!local) {
-        await pullRemote();
-        toast('登录成功，已恢复云端进度');
-      } else {
-        SY.ready = false; saveSY(); syncRender();
-        toast('登录成功，请选择同步方向');
-      }
-    } catch (e) {
-      SY.ready = false; saveSY(); syncRender();
-      toast('登录成功，请选择同步方向');
+  function newer(a, b) {
+    if (!a) return b || null;
+    if (!b) return a;
+    return (Number(a.at || a.idx || 0) >= Number(b.at || b.idx || 0)) ? a : b;
+  }
+  function mergeProgress(local, remote) {
+    local = local || {}; remote = remote || {};
+    const out = Object.assign({}, remote, local);
+    const union = key => {
+      const m = Object.assign({}, remote[key] || {}, local[key] || {});
+      return m;
+    };
+    out.done = union('done'); out.fast = union('fast'); out.star = union('star');
+    out.seen = Object.assign({}, remote.seen || {}, local.seen || {}, out.done, out.fast);
+    out.right = Object.assign({}, remote.right || {}, local.right || {});
+    out.wrong = {};
+    for (const id of Object.keys(Object.assign({}, remote.wrong || {}, local.wrong || {}))) {
+      out.wrong[id] = Math.max(Number((remote.wrong || {})[id] || 0), Number((local.wrong || {})[id] || 0));
     }
+    out.hist = {};
+    const hids = Object.keys(Object.assign({}, remote.hist || {}, local.hist || {}));
+    for (const id of hids) {
+      const a = (local.hist || {})[id], b = (remote.hist || {})[id];
+      if (a && b) out.hist[id] = (Number(a.last || 0) >= Number(b.last || 0) ? a : b);
+      else out.hist[id] = a || b;
+    }
+    const ex = {}; [...(remote.exams || []), ...(local.exams || [])].forEach(e => { if (e) ex[(e.name || '') + '|' + (e.at || '')] = e; });
+    out.exams = Object.values(ex);
+    out.lastP = newer(local.lastP, remote.lastP);
+    out.lastF = newer(local.lastF, remote.lastF);
+    out.last = newer(local.lastP, remote.lastP) || newer(local.lastF, remote.lastF) || local.last || remote.last || null;
+    out.updatedAt = Math.max(Number(local.updatedAt || 0), Number(remote.updatedAt || 0));
+    out._progressMigrated = 1;
+    return out;
+  }
+  let syncBusy = false, syncQueued = false;
+  async function syncNow(opts) {
+    opts = opts || {};
+    if (!SY.token || !CFG) return false;
+    if (syncBusy) { syncQueued = true; return false; }
+    syncBusy = true; SY.syncing = true; syncStatus('同步中');
+    try {
+      await ensureToken();
+      const row = await fetchRemote();
+      if (row && row.data) {
+        const merged = mergeProgress(S, row.data);
+        SY.pulling = true;
+        S = Object.assign({}, DEF, merged);
+        S._progressMigrated = 0; ensureProgress(true);
+        save(); SY.pulling = false;
+      }
+      await pushRemote();
+      S.syncedAt = Date.now();
+      save();
+      syncStatus('已连接');
+      if (!opts.silent) toast('已同步：本机与云端已合并');
+      return true;
+    } catch (e) {
+      syncStatus('同步失败');
+      if (!opts.silent) toast('同步失败：' + e.message);
+      return false;
+    } finally {
+      syncBusy = false; SY.syncing = false; saveSY();
+      try { syncRender(); } catch (e) { }
+      if (syncQueued) { syncQueued = false; setTimeout(() => syncNow({ silent: true }), 250); }
+    }
+  }
+  async function autoSyncAfterAuth(kind) {
+    const ok = await syncNow({ silent: true });
+    if (ok) toast(kind === 'reg' ? '注册成功，自动同步已开启' : '登录成功，已自动合并云端与本机进度');
+    else toast('登录成功，自动同步暂时失败，可稍后点“立即同步”');
   }
   async function doAuth(kind) {
     if (!CFG) return toast('云同步未配置');
@@ -1905,7 +1957,7 @@ route();
       const r = await authCall(kind === 'reg' ? '/api/auth/users?client_type=server' : '/api/auth/sessions?client_type=server',
         kind === 'reg' ? { email, password: pass, name: name.trim() } : { email, password: pass });
       if (!r.accessToken) throw new Error('登录未返回令牌，请检查邮箱验证设置');
-      SY.token = r.accessToken; SY.refresh = r.refreshToken || ''; SY.uid = r.user && r.user.id || ''; SY.username = name.trim(); SY.exp = jwtExp(r.accessToken); SY.ready = false;
+      SY.token = r.accessToken; SY.refresh = r.refreshToken || ''; SY.uid = r.user && r.user.id || ''; SY.username = name.trim(); SY.exp = jwtExp(r.accessToken);
       saveSY(); syncStatus('已连接'); syncRender(); await autoSyncAfterAuth(kind);
     } catch (e) {
       let msg = e && e.message ? e.message : '网络错误';
@@ -1932,29 +1984,16 @@ route();
     else r = await api('/api/database/records/tiku_progress', { method: 'POST', token: SY.token, body: JSON.stringify([Object.assign({ user_id: SY.uid }, body)]) });
     if (!r.ok) throw new Error('写入云端失败 HTTP ' + r.status);
   }
-  async function pullRemote() {
-    const row = await fetchRemote(); if (!row) throw new Error('云端还没有进度');
-    SY.ready = true; SY.pulling = true;
-    S = Object.assign({}, DEF, row.data || {});
-    S._progressMigrated = 0; ensureProgress(true);
-    save(); SY.pulling = false; toast('已从云端恢复');
-    syncStatus('已连接'); if (location.hash === '#home' || !location.hash) vHome(); else if (location.hash === '#stats') vStats();
-  }
-  async function doPush() {
-    try { await pushRemote(); SY.ready = true; saveSY(); toast('已同步到云端'); }
-    catch (e) { toast('同步失败：' + e.message); }
-  }
-  async function doPull() {
-    try { await pullRemote(); }
-    catch (e) { toast('恢复失败：' + e.message); }
-  }
   let syncTimer = null;
   function schedulePush() {
-    if (!SY.token || !SY.ready || !SY.auto || SY.pulling || !CFG) return;
-    clearTimeout(syncTimer); syncTimer = setTimeout(() => { pushRemote().catch(() => { }); }, 1800);
+    if (!SY.token || !SY.auto || SY.pulling || SY.syncing || !CFG) return;
+    clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow({ silent: true }), 1400);
   }
   const _save = save;
-  save = function () { _save(); schedulePush(); };
+  save = function () {
+    if (!SY.pulling && !SY.syncing) S.updatedAt = Date.now();
+    _save(); schedulePush();
+  };
   function injectSyncUI() {
     const css = document.createElement('style');
     css.textContent = `
@@ -1996,29 +2035,23 @@ route();
     else if (act === 'syncClose') closeSync();
     else if (act === 'syncLogin') doAuth('login');
     else if (act === 'syncReg') doAuth('reg');
-    else if (act === 'syncPush') doPush();
-    else if (act === 'syncPull') doPull();
+    else if (act === 'syncNow') syncNow();
     else if (act === 'syncLogout') { clearSY(); syncStatus(''); syncRender(); toast('已退出云同步'); }
     else if (act === 'syncTab') { syncTab = b.dataset.tab === 'reg' ? 'reg' : 'login'; syncRender(); }
   });
   document.addEventListener('change', e => {
     if (e.target.id === 'liveSyncToggle' || e.target.id === 'liveSyncModal') {
       SY.auto = !!e.target.checked; saveSY();
-      if (SY.auto && !SY.ready) openSync();
-      else if (SY.auto && SY.ready) doPush();
+      if (SY.auto) { if (SY.token) syncNow({ silent: true }); else openSync(); }
       if (location.hash === '#stats') vStats();
       syncRender();
     }
   });
   injectSyncUI(); syncStatus(SY.token ? '已连接' : '');
-  if (SY.token) setTimeout(async () => {
-    const local = localProgressCount();
-    if (!SY.ready) {
-      if (local > 0) { SY.ready = true; saveSY(); doPush(); }
-      else { try { await pullRemote(); } catch (e) { } }
-    } else if (local > 0) doPush();
-  }, 1200);
+  if (SY.token && SY.auto) setTimeout(() => { syncNow({ silent: true }); }, 900);
   if (SY.token) setTimeout(() => { syncRender(); }, 60);
+  window.addEventListener('online', () => { if (SY.token && SY.auto) syncNow({ silent: true }); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && SY.token && SY.auto) syncNow({ silent: true }); });
 
   /* 更新页脚提示 */
   document.querySelectorAll('.footer').forEach(el => { if (el.textContent.includes('进度只存本机')) el.textContent = '本机进度 · 可选云同步'; });
@@ -2027,7 +2060,7 @@ route();
     const c = chapProg(ch);
     return `<button class="chrow" data-act="ch" data-ch="${esc(ch)}">
       <div><div class="nm">${esc(ch)}</div><div class="mt">${c.n} 题 · 做题 ${c.done} · 速刷 ${c.fast}</div></div>
-      ${duoBar(c.done, c.fast, c.n, true)}
+      ${duoBar(c.done, c.fast, c.n, c.both, true)}
       <div class="pc">${c.p}%</div>
     </button>`;
   }
@@ -2076,8 +2109,8 @@ route();
         ${ring(pct(p.union, p.total))}
       </section>
       <div class="duo-card" style="margin-top:18px">
-        <div class="duo-head"><span>总进度（做题 / 速刷分层）</span><b>${p.union} / ${p.total}</b></div>
-        ${duoBar(p.done, p.fast, p.total)}
+        <div class="duo-head"><span>总进度（做题优先）</span><b>${p.union} / ${p.total}</b></div>
+        ${duoBar(p.done, p.fast, p.total, p.both)}
         ${duoLegend(p.done, p.fast, p.both)}
       </div>
       <div class="kpis">
@@ -2087,7 +2120,7 @@ route();
         <div class="kpi"><b>${st.acc}%</b><span>累计正确率</span></div>
       </div>
       <section class="section">
-        <div class="section-h"><h2>章节进度</h2><span class="more">上层蓝：做题 · 下层黄：速刷</span></div>
+        <div class="section-h"><h2>章节进度</h2><span class="more">同一条进度条：蓝=做题，黄=仅速刷；重合取蓝</span></div>
         <div class="chlist">${CHAPS.slice().sort((a, b) => chStat(b).n - chStat(a).n).map(chapterDualRow).join('')}</div>
       </section>
       <div class="footer">本机进度 · 登录后自动同步 · v15</div>
@@ -2106,7 +2139,7 @@ route();
     const c = chapProg(ch), cs = chStat(ch);
     return `<button class="chrow" data-act="ch" data-ch="${esc(ch)}">
       <div><div class="nm">${esc(ch)}</div><div class="mt">做题 ${c.done} · 速刷 ${c.fast} · ${c.n} 题</div></div>
-      ${duoBar(c.done, c.fast, c.n, true)}
+      ${duoBar(c.done, c.fast, c.n, c.both, true)}
       <div class="pc">${cs.s ? cs.acc + '%' : '—'}</div>
     </button>`;
   }
@@ -2115,7 +2148,7 @@ route();
     const p = progStats(), st = stats();
     const exams = S.exams.slice().reverse().map(e => `<div class="res"><span class="sc ${e.score >= 85 ? 'ok' : e.score >= 60 ? 'mid' : 'low'}">${e.score}</span><span style="flex:1">${esc(e.name)}</span><span class="tiny">${e.right}/${e.total}</span><span class="tiny">${esc(e.at)}</span></div>`).join('') || '<div class="tiny">还没有考试记录</div>';
     const chapters = CHAPS.slice().sort((a, b) => chapProg(b).n - chapProg(a).n).map(statChapterRow).join('');
-    app.innerHTML = `${head('工具', '统计', '做题与速刷分开记录；题卡中蓝=做过，黄=速刷过，双色=都完成。')}
+    app.innerHTML = `${head('工具', '统计', '做题与速刷计入同一条完成进度；题卡中蓝=做题完成，黄=仅速刷；两者都有取蓝色。')}
     <div class="pagegrid"><div>
       <div class="statgrid">
         <div><b>${p.done}</b><span>做题完成 / ${p.total}</span></div>
@@ -2124,11 +2157,11 @@ route();
         <div><b>${st.acc}%</b><span>累计正确率</span></div>
       </div>
       <div class="duo-card" style="margin-top:16px">
-        <div class="duo-head"><span>进度分层</span><b>${p.union} / ${p.total}</b></div>
-        ${duoBar(p.done, p.fast, p.total)}
+        <div class="duo-head"><span>总进度</span><b>${p.union} / ${p.total}</b></div>
+        ${duoBar(p.done, p.fast, p.total, p.both)}
         ${duoLegend(p.done, p.fast, p.both)}
       </div>
-      <div class="section"><div class="section-h"><h2>各章节</h2><span class="more">上层蓝：做题 · 下层黄：速刷</span></div>
+      <div class="section"><div class="section-h"><h2>各章节</h2><span class="more">同一条进度条：蓝=做题，黄=仅速刷；重合取蓝</span></div>
         <div class="chlist">${chapters}</div>
       </div>
     </div>
