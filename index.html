@@ -1334,6 +1334,11 @@ route();
       .modecard.on small{color:var(--fg-2)}
       .fastrange{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:9px;font-size:11.5px;color:var(--fg-3)}
       .fastrange .chip{padding:4px 9px;border-radius:999px;background:var(--warn-soft);color:var(--warn);font-weight:600}
+      .verifyopt{margin-top:10px;font-size:12.5px;color:var(--fg-2)}
+      .verifyhint{margin-top:5px;line-height:1.7;color:var(--fg-3)}
+      .verifyq{border-color:color-mix(in srgb,var(--warn) 55%,var(--line));box-shadow:0 0 0 2px color-mix(in srgb,var(--warn) 12%,transparent)}
+      .verify-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--warn);background:var(--warn-soft);border-radius:999px;padding:4px 9px;margin-bottom:10px}
+      .verifyq .opt.sel{border-color:var(--accent);background:var(--accent-soft)}
       .duo-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
       .duo-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--fg-3)}
       .duo-head b{font-size:16px;color:var(--fg);font-variant-numeric:tabular-nums}
@@ -1386,6 +1391,8 @@ route();
   function ensureProgress(force) {
     if (!S.done || typeof S.done !== 'object') S.done = {};
     if (!S.fast || typeof S.fast !== 'object') S.fast = {};
+    if (!S.verified || typeof S.verified !== 'object') S.verified = {};
+    if (typeof S.verifyOn !== 'boolean') S.verifyOn = false;
     if (S._progressMigrated && !force) return;
     for (const id in (S.hist || {})) if (S.hist[id] && !S.fast[id]) S.done[id] = 1;
     for (const id in (S.seen || {})) if (!S.done[id] && !S.fast[id]) S.done[id] = 1;
@@ -1483,7 +1490,9 @@ route();
         <button class="modecard ${!isFast ? 'on' : ''}" data-m="practice"><span class="mi">✍</span><span><b>做题练习</b><small>逐题作答、提交判分，自动记录错题和正确率</small></span></button>
         <button class="modecard ${isFast ? 'on' : ''}" data-m="fast"><span class="mi">⚡</span><span><b>答案速刷</b><small>不判对错，默认直接看答案，适合快速过题和记忆</small></span></button>
       </div>
-      ${isFast ? `<div class="fastrange"><span>速刷范围</span><button class="chip" data-act="preset" data-preset="hour">1 小时 · 140 题</button><button class="chip" data-act="preset" data-preset="all">全量 · ${ITEMS.length} 题</button><span>当前筛选直接用下方开始</span></div>` : ''}
+      ${isFast ? `<div class="fastrange"><span>速刷范围</span><button class="chip" data-act="preset" data-preset="hour">1 小时 · 140 题</button><button class="chip" data-act="preset" data-preset="all">全量 · ${ITEMS.length} 题</button><span>当前筛选直接用下方开始</span></div>
+        <label class="switch verifyopt"><input type="checkbox" id="fVerify" ${S.verifyOn ? 'checked' : ''}>速刷验证（可选）</label>
+        <div class="tiny verifyhint">依据间隔效应与检索练习研究，采用 5 个中间题的小间隔；速刷过的题会以做题模式复现 1 次，题量不足时按最小间隔复现，答完计入做题进度。</div>` : ''}
     </div>`;
     const rail = `<aside class="rail">
       <div class="rcard"><div class="rcard-h">本次范围</div>
@@ -1534,6 +1543,7 @@ route();
     $('#fKey').addEventListener('change', e => { F0.key = e.target.checked; if (e.target.checked) { F0.wrong = false; $('#fWrong').checked = false; } refreshSetupCounts(); });
     $('#fWrong').addEventListener('change', e => { F0.wrong = e.target.checked; if (e.target.checked) { F0.key = false; $('#fKey').checked = false; } refreshSetupCounts(); });
     if ($('#fReveal')) $('#fReveal').addEventListener('change', e => { F0.reveal = e.target.checked; });
+    if ($('#fVerify')) $('#fVerify').addEventListener('change', e => { S.verifyOn = e.target.checked; save(); });
   };
 
   function refreshSetupCounts() {
@@ -1585,7 +1595,7 @@ route();
       idx = lastIndexIn(last, list);
     }
     if (mode === 'fast') {
-      P = { list, idx, mode: 'fast', reveal: opts.reveal == null ? F0.reveal : !!opts.reveal, from, preset, timer: opts.timer || (preset === 'hour' ? 3600 : 0), left: opts.timer || (preset === 'hour' ? 3600 : 0), start: Date.now(), visited: {}, sel: {}, done: {} };
+      P = { list, idx, mode: 'fast', reveal: opts.reveal == null ? F0.reveal : !!opts.reveal, from, preset, timer: opts.timer || (preset === 'hour' ? 3600 : 0), left: opts.timer || (preset === 'hour' ? 3600 : 0), start: Date.now(), visited: {}, sel: {}, done: {}, verify: !!S.verifyOn, verifyQ: null, verifyAtEnd: false, verifySel: {}, verifyFill: '', pending: [], scheduled: {} };
       remember('fast', list[idx], idx, preset, P.reveal);
       save();
       if (P.timer) TIMER = setInterval(tickP, 1000);
@@ -1642,14 +1652,83 @@ route();
     ${palDrawer(P.list, P.idx, x => palState(x.id, P), 'jumpPractice')}`;
   };
 
+  function verifyCard() {
+    const q = P.list.find(x => x.id === P.verifyQ);
+    if (!q) { P.verifyQ = null; return fastReview(); }
+    const sel = P.verifySel[q.id] || [];
+    const isFill = q.type === '填空';
+    const labels = lettersOf(q);
+    const opts = isFill ? '' : `<div class="opts">${labels.map(k => `<button class="opt ${sel.includes(k) ? 'sel' : ''}" data-act="verifyPick" data-k="${k}"><span class="k">${k}</span><span>${esc(optText(q, k))}</span></button>`).join('')}</div>`;
+    const fill = isFill ? `<input class="search" id="verifyFill" placeholder="输入答案" value="${esc(P.verifyFill || '')}" style="margin-top:12px">` : '';
+    const rail = `<aside class="rail">
+      <div class="rcard"><div class="rcard-h">速刷验证<span>做题模式</span></div>
+        <div class="rbig">${P.idx + 1} <small>/ ${P.list.length}</small></div>
+        <div class="rrow"><span>来源</span><b>速刷看过</b></div>
+        <div class="rrow"><span>安排</span><b>间隔 5 题后</b></div>
+        <div class="tiny" style="margin-top:8px;line-height:1.8">提交后计入做题进度；本题只验证这一次。</div>
+      </div>
+      <div class="rcard"><div class="rcard-h">提示</div><div class="tiny" style="line-height:1.9">这是回忆测试，先作答再看结果。<br>答完自动回到速刷。</div></div>
+    </aside>`;
+    app.innerHTML = `<div class="pagegrid"><div>
+      <div class="qhead"><div class="l"><b>速刷验证 · 做题模式</b><span class="dot"></span>${esc(q.ch)}<span class="dot"></span>第 ${P.idx + 1} 题</div>
+        <div class="row"><button class="btn ghost" data-act="verifySkip">跳过本题</button></div></div>
+      <div class="progress"><i style="width:${(P.idx + 1) / P.list.length * 100}%"></i></div>
+      <article class="qcard verifyq">
+        <div class="verify-badge">间隔 5 题 · 回忆验证</div>
+        <div class="qmeta"><span>${TYPE_NAME[q.type]}</span><span>${esc(q.ch)} · ${esc(q.kp)}</span>${q.key ? '<span class="tag">重点</span>' : ''}</div>
+        <div class="stem">${esc(q.stem)}</div>
+        ${opts}${fill}
+        <div class="qact"><div class="hint">选择答案后提交，计入做题进度</div><div class="r"><button class="btn primary" data-act="verifySubmit">提交验证</button></div></div>
+      </article>
+    </div>${rail}</div>`;
+  }
+  function finishVerify() {
+    const id = P.verifyQ;
+    const atEnd = P.verifyAtEnd;
+    P.verifyQ = null; P.verifySel = {}; P.verifyFill = '';
+    if (atEnd) {
+      const next = (P.pending || []).find(v => !S.verified[v.id]);
+      if (next) { P.verifyQ = next.id; P.verifyAtEnd = true; P.verifySel = {}; return verifyCard(); }
+      P = null; toast('速刷与验证已完成'); return vPractice();
+    }
+    practiceQ();
+  }
+  function submitVerify() {
+    const q = P.list.find(x => x.id === P.verifyQ); if (!q) return finishVerify();
+    const sel = P.verifySel[q.id] || [];
+    let ok = false;
+    if (q.type === '填空') {
+      const v = String(P.verifyFill || '').trim();
+      if (!v) return toast('请先填写答案');
+      ok = v === String(q.ans || '').trim();
+    } else {
+      if (!sel.length) return toast('请先选择答案');
+      ok = isRight(q, sel);
+    }
+    mark(q.id, ok, 'practice');
+    S.verified[q.id] = 1;
+    toast(ok ? '验证正确，已计入做题进度' : '验证完成，已计入做题进度');
+    finishVerify();
+  }
+
   function fastReview() {
+    if (P.verifyQ) return verifyCard();
     const q = P.list[P.idx];
     if (!q) return vPractice();
+    if (P.verify) {
+      const due = (P.pending || []).find(v => !S.verified[v.id] && v.due <= P.idx);
+      if (due) { P.verifyQ = due.id; P.verifyAtEnd = false; P.verifySel = {}; save(); return verifyCard(); }
+    }
     P.visited[q.id] = 1;
     let fastChanged = false;
     if (!S.fast[q.id]) { S.fast[q.id] = 1; fastChanged = true; }
     if (!S.seen[q.id]) { S.seen[q.id] = 1; fastChanged = true; }
     remember('fast', q, P.idx, P.preset || 'filter', P.reveal);
+    if (P.verify && !S.done[q.id] && !S.verified[q.id] && !P.scheduled[q.id]) {
+      P.scheduled[q.id] = 1;
+      const due = (P.idx + 6 < P.list.length) ? P.idx + 6 : P.list.length;
+      P.pending.push({ id: q.id, due });
+    }
     if (fastChanged) save(); else save();
     const labels = lettersOf(q);
     const shown = !!P.reveal;
@@ -1696,12 +1775,16 @@ route();
     return oldPick(k);
   };
   nextQ = function () {
-    if (!P) return;
+    if (!P || P.verifyQ) return;
     if (P.idx < P.list.length - 1) { P.idx++; return practiceQ(); }
-    if (P.mode === 'fast') return toast('已经是最后一题，可用题卡跳转');
+    if (P.mode === 'fast') {
+      const due = (P.pending || []).find(v => !S.verified[v.id]);
+      if (due) { P.verifyQ = due.id; P.verifyAtEnd = true; P.verifySel = {}; return verifyCard(); }
+      return toast('已经是最后一题，可用题卡跳转');
+    }
     const from = P.from; P = null; toast('本组已练完'); vPractice();
   };
-  prevQ = function () { if (P && P.idx > 0) { P.idx--; practiceQ(); } };
+  prevQ = function () { if (P && !P.verifyQ && P.idx > 0) { P.idx--; practiceQ(); } };
   resumePractice = function (mode) {
     ensureProgress();
     mode = mode === 'fast' || mode === 'practice' ? mode : (S.lastP ? 'practice' : S.lastF ? 'fast' : F0.mode);
@@ -1713,7 +1796,7 @@ route();
     const idx = lastIndexIn(f, list);
     clearInterval(TIMER);
     if (mode === 'fast') {
-      P = { list, idx, mode: 'fast', reveal: f.reveal !== false, from: f.preset === 'hour' ? '1 小时速刷' : f.preset === 'all' ? '全量速刷' : (f.ch || '全部章节'), preset: f.preset || 'filter', timer: f.preset === 'hour' ? 3600 : 0, left: f.preset === 'hour' ? 3600 : 0, start: Date.now(), visited: {}, sel: {}, done: {} };
+      P = { list, idx, mode: 'fast', reveal: f.reveal !== false, from: f.preset === 'hour' ? '1 小时速刷' : f.preset === 'all' ? '全量速刷' : (f.ch || '全部章节'), preset: f.preset || 'filter', timer: f.preset === 'hour' ? 3600 : 0, left: f.preset === 'hour' ? 3600 : 0, start: Date.now(), visited: {}, sel: {}, done: {}, verify: !!S.verifyOn, verifyQ: null, verifyAtEnd: false, verifySel: {}, verifyFill: '', pending: [], scheduled: {} };
       if (P.timer) TIMER = setInterval(tickP, 1000);
     } else {
       P = { list, idx, sel: {}, done: {}, from: f.ch || '全部章节', mode: 'practice', preset: f.preset || 'filter' };
@@ -1725,7 +1808,7 @@ route();
 
   /* 速刷时键盘：左右翻题、空格显示答案、Enter 下一题 */
   document.addEventListener('keydown', e => {
-    if (!P || P.mode !== 'fast') return;
+    if (!P || P.mode !== 'fast' || P.verifyQ) return;
     const tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
     if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopImmediatePropagation(); prevQ(); }
@@ -1736,6 +1819,9 @@ route();
   /* 旧版速刷按钮/快捷键兼容 */
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'verifyPick') { if (P && P.verifyQ) { const q = P.list.find(x => x.id === P.verifyQ); const arr = P.verifySel[q.id] || []; const k = b.dataset.k; const at = arr.indexOf(k); if (at >= 0) arr.splice(at, 1); else { if (q.type !== '多选') arr.length = 0; arr.push(k); } P.verifySel[q.id] = arr; return verifyCard(); } }
+    if (b.dataset.act === 'verifySubmit') { if (P && P.verifyQ) return submitVerify(); }
+    if (b.dataset.act === 'verifySkip') { if (P && P.verifyQ) { S.verified[P.verifyQ] = 1; save(); toast('已跳过验证'); finishVerify(); } return; }
     if (b.dataset.act === 'showAns') { if (P && P.mode === 'fast') { P.reveal = !P.reveal; practiceQ(); } }
     if (b.dataset.act === 'preset') {
       const preset = b.dataset.preset;
@@ -1886,7 +1972,8 @@ route();
       const m = Object.assign({}, remote[key] || {}, local[key] || {});
       return m;
     };
-    out.done = union('done'); out.fast = union('fast'); out.star = union('star');
+    out.done = union('done'); out.fast = union('fast'); out.star = union('star'); out.verified = union('verified');
+    out.verifyOn = local.verifyOn === true;
     out.seen = Object.assign({}, remote.seen || {}, local.seen || {}, out.done, out.fast);
     out.right = Object.assign({}, remote.right || {}, local.right || {});
     out.wrong = {};
@@ -2039,6 +2126,7 @@ route();
     else if (act === 'syncLogout') { clearSY(); syncStatus(''); syncRender(); toast('已退出云同步'); }
     else if (act === 'syncTab') { syncTab = b.dataset.tab === 'reg' ? 'reg' : 'login'; syncRender(); }
   });
+  document.addEventListener('input', e => { if (e.target.id === 'verifyFill' && P) P.verifyFill = e.target.value; });
   document.addEventListener('change', e => {
     if (e.target.id === 'liveSyncToggle' || e.target.id === 'liveSyncModal') {
       SY.auto = !!e.target.checked; saveSY();
