@@ -1,0 +1,14 @@
+{
+ "default": "zhifazheng",
+ "banks": [
+  {
+   "id": "zhifazheng",
+   "name": "执法证题库",
+   "subtitle": "行政执法考试",
+   "total": 1662,
+   "source": "云梯题库",
+   "version": "2026-12-02-v15",
+   "file": "banks/zhifazheng/bank.json"
+  }
+ ]
+}
