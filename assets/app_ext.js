@@ -612,7 +612,9 @@
   }
 
   /* ---------- 云同步 ---------- */
-  const CFG = window.__TIKU_SYNC__ || null;
+  const _NO_SYNC = location.protocol === 'file:' || /(^|\.)github\.io$/.test(location.hostname);
+  const CFG = _NO_SYNC ? null : (window.__TIKU_SYNC__ || null);
+  const SIMPLE = !!(CFG && CFG.mode === 'simple');   // 自托管极简同步（同源 /api）
   const SYNC_KEY = 'zf_tiku_sync_v1';
   /* 云端按题库分仓：data = { v:2, banks:{ <bankId>: 进度 } }；旧格式整份 data 视为执法证题库进度 */
   const BANK_ID = (DB.meta && DB.meta.id) || 'default';
@@ -629,6 +631,7 @@
   function clearSY() { SY = { token: '', refresh: '', uid: '', username: '', exp: 0, ready: false, auto: true, syncing: false }; try { localStorage.removeItem(SYNC_KEY); } catch (e) { } }
   function jwtExp(t) { try { let p = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); p += '='.repeat((4 - p.length % 4) % 4); const j = JSON.parse(atob(p)); return j.exp || 0; } catch (e) { return 0; } }
   async function ensureToken() {
+    if (SIMPLE) return;   // 极简模式：token 不透明，无需刷新
     if (!SY.token) return;
     if (!SY.refresh || (SY.exp && Date.now() / 1000 < SY.exp - 60)) return;
     const r = await api('/api/auth/refresh?client_type=server', { method: 'POST', body: JSON.stringify({ refreshToken: SY.refresh }) });
@@ -685,7 +688,7 @@
   async function emailOf(name) { return 'u' + (await sha(name.trim().toLowerCase())).slice(0, 24) + '@tiku.local'; }
   function api(path, opt) {
     opt = opt || {};
-    const headers = Object.assign({ 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (opt.token || CFG.anon) }, opt.headers || {});
+    const headers = Object.assign({ 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (opt.token || (SIMPLE ? '' : CFG.anon)) }, opt.headers || {});
     return fetch(CFG.url + path, Object.assign({}, opt, { headers }));
   }
   async function authCall(path, body) {
@@ -822,10 +825,17 @@
     if (pass.length < 6) return toast('密码至少 6 位');
     const email = await emailOf(name);
     try {
-      const r = await authCall(kind === 'reg' ? '/api/auth/users?client_type=server' : '/api/auth/sessions?client_type=server',
-        kind === 'reg' ? { email, password: pass, name: name.trim() } : { email, password: pass });
-      if (!r.accessToken) throw new Error('登录未返回令牌，请检查邮箱验证设置');
-      SY.token = r.accessToken; SY.refresh = r.refreshToken || ''; SY.uid = r.user && r.user.id || ''; SY.username = name.trim(); SY.exp = jwtExp(r.accessToken);
+      let r;
+      if (SIMPLE) {
+        r = await authCall(kind === 'reg' ? '/api/register' : '/api/login', { username: name.trim(), password: pass });
+        if (!r.token) throw new Error('登录未返回令牌');
+      } else {
+        r = await authCall(kind === 'reg' ? '/api/auth/users?client_type=server' : '/api/auth/sessions?client_type=server',
+          kind === 'reg' ? { email, password: pass, name: name.trim() } : { email, password: pass });
+        if (!r.accessToken) throw new Error('登录未返回令牌，请检查邮箱验证设置');
+      }
+      SY.token = r.accessToken || r.token; SY.refresh = r.refreshToken || ''; SY.uid = (r.user && r.user.id) || r.uid || ''; SY.username = name.trim();
+      SY.exp = SIMPLE ? 0 : jwtExp(r.accessToken);
       saveSY(); syncStatus('已连接'); syncRender(); await autoSyncAfterAuth(kind);
     } catch (e) {
       let msg = e && e.message ? e.message : '网络错误';
@@ -834,6 +844,13 @@
     }
   }
   async function fetchRemote() {
+    if (SIMPLE) {
+      const r = await api('/api/progress', { token: SY.token });
+      if (r.status === 401) throw new Error('登录已过期，请重新登录');
+      if (!r.ok) throw new Error('读取云端失败 HTTP ' + r.status);
+      const j = await r.json();
+      return { data: (j && j.data) || {} };
+    }
     await ensureToken();
     const r = await api('/api/database/records/tiku_progress?select=data,updated_at&limit=1', { token: SY.token });
     if (r.status === 401) throw new Error('登录已过期，请重新登录');
@@ -842,6 +859,13 @@
   }
   async function pushRemote() {
     if (!SY.token) return;
+    if (SIMPLE) {
+      const banks0 = Object.assign({}, cloudBanks || {});
+      banks0[BANK_ID] = S;
+      const r = await api('/api/progress', { method: 'PUT', token: SY.token, body: JSON.stringify({ data: { v: 2, banks: banks0 } }) });
+      if (!r.ok) throw new Error('写入云端失败 HTTP ' + r.status);
+      return;
+    }
     await ensureToken();
     const r0 = await api('/api/database/records/tiku_progress?select=user_id&limit=1', { token: SY.token });
     if (!r0.ok) throw new Error('读取云端失败 HTTP ' + r0.status);
