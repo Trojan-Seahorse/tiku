@@ -67,6 +67,16 @@ python3 tools/build_site.py
 | `单文件/` | 离线单文件版（数据内联） |
 | `使用说明.txt` | 功能与操作说明 |
 
+## 网络与部署说明
+
+GitHub 的 `github.com` / `raw.githubusercontent.com` 在本机线路上不稳定（TLS 握手偶发失败、大文件传输被截断）。
+本项目的应对方式：
+
+- **部署**：`git push` 失败时改用 `tools/gh_deploy.py`，走 `api.github.com` 的 Git Data API 整体同步（实测最稳）
+- **读取**：优先 `api.github.com`；`raw.githubusercontent.com` 基本不可用，不要用于大文件
+- **git**：已设置 `http.version=HTTP/1.1`，并保留重试；必要时用本地 MSS 代理 `tools/mss_proxy_thread.py`
+- **curl**：`~/.curlrc` 已开启 `retry-all-errors` 与重试，下载失败会自动续试
+
 ## 执法证题库功能要点
 
 - 1662 题全部有按题干、选项、标准答案和 44 部法规语料重写的解析，不再用「正确项 / 考点」占位
