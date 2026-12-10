@@ -1,7 +1,8 @@
 通用题库系统 · 当前题库：执法证题库
 ====================================
 
-在线版：https://trojan-seahorse.github.io/tiku/   （打开即用，可切换 / 导入题库）
+在线版：https://tikucloud.dukewellab.space:666/   （主入口，含云同步）
+GitHub 备用：https://trojan-seahorse.github.io/tiku/（能连通时可用，不同步）
 离线版：双击「单文件/执法证题库.html」，无需联网、无需安装；
         手机把该文件发过去（微信 / QQ / 邮件）后用浏览器打开即可。
 

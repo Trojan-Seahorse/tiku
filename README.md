@@ -7,7 +7,9 @@
 
 ## 在线使用
 
-https://trojan-seahorse.github.io/tiku/
+https://tikucloud.dukewellab.space:666/   ← 主入口（含云同步）
+
+GitHub 备用：https://trojan-seahorse.github.io/tiku/（能连通时可用；该域名下不启用同步）
 
 - 打开后自动加载默认题库；侧栏「题库管理」可切换、导入、导出题库
 - 进度保存在浏览器本地；登录后可在多设备之间同步（按题库分别同步）
