@@ -2,6 +2,15 @@
  "default": "zhifazheng",
  "banks": [
   {
+   "id": "chuanfang2026",
+   "name": "2026年传防科试卷",
+   "subtitle": "传染病防治 · 380 题",
+   "total": 380,
+   "source": "医学在线考试系统",
+   "version": "2026-12-10",
+   "file": "banks/chuanfang2026/bank.json"
+  },
+  {
    "id": "zhifazheng",
    "name": "执法证题库",
    "subtitle": "行政执法考试",

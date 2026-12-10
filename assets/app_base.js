@@ -56,8 +56,8 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 1700); }
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 const fmt = s => { s = Math.max(0, s | 0); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
-const lettersOf = q => q.type === '判断' ? ['A', 'B'] : ['A', 'B', 'C', 'D'];
-const optText = (q, k) => q.type === '判断' ? (k === 'A' ? '正确' : '错误') : (q.opts['ABCD'.indexOf(k)] || '');
+const lettersOf = q => q.type === '判断' ? ['A', 'B'] : 'ABCDEFGH'.slice(0, Math.max(2, (q.opts || []).length)).split('');
+const optText = (q, k) => q.type === '判断' ? (k === 'A' ? '正确' : '错误') : (q.opts['ABCDEFGH'.indexOf(k)] || '');
 const hasOpts = q => q.type !== '判断' && q.opts.some(x => x);
 const ansLetters = q => q.type === '判断' ? (q.ans === '正确' ? 'A' : q.ans === '错误' ? 'B' : q.ans) : (q.ans || '');
 const ansArr = q => ansLetters(q).split('');
@@ -689,7 +689,7 @@ function vOne() {
   const letters = ansLetters(q).split('');
   const r = S.hist[q.id];
   const opts = q.opts.map((o, i) => {
-    const k = 'ABCD'[i]; if (!o) return '';
+    const k = 'ABCDEFGH'[i]; if (!o) return '';
     return `<div class="opt ${letters.includes(k) ? 'ok' : ''}" style="cursor:default"><span class="k">${k}</span><span>${esc(o)}</span></div>`;
   }).join('');
   app.innerHTML = `${head('题库记录', '题目详情', `${q.ch} / ${q.kp} · ${q.type}${q.bank ? ' · ' + q.bank : ''}`, `<button class="btn ghost" data-act="go" data-v="bank">返回题库</button>`)}
@@ -832,9 +832,9 @@ document.addEventListener('keydown', e => {
   const inQ = !!(P || (E && !E.submitted)), inF = !!(F && !F.done);
   if (!inQ && !inF) return;
   const k = e.key.toUpperCase();
-  if ('ABCD'.includes(k)) {
+  if ('ABCDEFGH'.includes(k)) {
     const q = inF ? F.list[F.idx] : (E ? examAll()[E.idx] : P.list[P.idx]);
-    if ('ABCD'.indexOf(k) < (q.type === '判断' ? 2 : 4)) {
+    if ('ABCDEFGH'.indexOf(k) < (q.type === '判断' ? 2 : (q.opts || []).length)) {
       e.preventDefault();
       if (inF) return;
       if (E) examPick(k); else if (!P.done[q.id]) pick(k);
