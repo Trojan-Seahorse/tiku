@@ -612,7 +612,7 @@
   }
 
   /* ---------- 云同步 ---------- */
-  const _NO_SYNC = location.protocol === 'file:' || /(^|\.)github\.io$/.test(location.hostname);
+  const _NO_SYNC = location.protocol === 'file:';   // 单文件离线版不启用云同步；GitHub Pages 正常同步
   const CFG = _NO_SYNC ? null : (window.__TIKU_SYNC__ || null);
   const SIMPLE = !!(CFG && CFG.mode === 'simple');   // 自托管极简同步（同源 /api）
   const SYNC_KEY = 'zf_tiku_sync_v1';
