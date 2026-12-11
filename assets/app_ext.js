@@ -627,7 +627,9 @@
   }
   let SY = { token: '', refresh: '', uid: '', username: '', exp: 0, ready: false, auto: true, syncing: false };
   try { SY = Object.assign(SY, JSON.parse(localStorage.getItem(SYNC_KEY) || '{}')); } catch (e) { }
-  function saveSY() { try { localStorage.setItem(SYNC_KEY, JSON.stringify({ token: SY.token, refresh: SY.refresh, uid: SY.uid, username: SY.username, exp: SY.exp || 0, auto: SY.auto !== false })); } catch (e) { } }
+  // 换过后端（如 InsForge → 自托管）时，旧令牌无效，直接登出
+  if (SY.token && SY.backend !== (CFG ? CFG.url : '')) clearSY();
+  function saveSY() { try { localStorage.setItem(SYNC_KEY, JSON.stringify({ token: SY.token, refresh: SY.refresh, uid: SY.uid, username: SY.username, exp: SY.exp || 0, auto: SY.auto !== false, backend: CFG ? CFG.url : '' })); } catch (e) { } }
   function clearSY() { SY = { token: '', refresh: '', uid: '', username: '', exp: 0, ready: false, auto: true, syncing: false }; try { localStorage.removeItem(SYNC_KEY); } catch (e) { } }
   function jwtExp(t) { try { let p = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); p += '='.repeat((4 - p.length % 4) % 4); const j = JSON.parse(atob(p)); return j.exp || 0; } catch (e) { return 0; } }
   async function ensureToken() {
@@ -713,7 +715,7 @@
         <div class="field"><label>账号</label><input class="search" id="syName" placeholder="2–20 个字符，支持中文" autocomplete="username"></div>
         <div class="field"><label>密码</label><input class="search" id="syPass" type="password" placeholder="至少 6 位" autocomplete="current-password"></div>
         <div class="row" style="margin-top:14px"><button class="btn primary" data-act="${reg ? 'syncReg' : 'syncLogin'}">${reg ? '注册并进入' : '登录并进入'}</button></div>
-        <div class="tiny" style="margin-top:12px">账号仅用于本应用同步；密码由 InsForge 加密存储，本页不保存密码。登录后会自动合并本机和云端进度，不再需要选择方向。</div>`;
+        <div class="tiny" style="margin-top:12px">账号仅用于本应用同步；密码仅以加盐哈希保存在同步服务端，本页不保存密码。登录后会自动合并本机和云端进度，不再需要选择方向。<br>同步服务：<b>${esc((CFG && CFG.url) || location.host)}</b></div>`;
     } else {
       m.innerHTML = `<div class="sync-note">已连接：<b>${esc(SY.username || '账号')}</b><br>自动同步：<b>${syncStateText()}</b>。本机与云端按题目记录合并，已有的做题、速刷、错题和收藏不会被空进度覆盖。</div>
         <label class="switch" style="margin-top:14px"><input type="checkbox" id="liveSyncModal" ${SY.auto ? 'checked' : ''}>自动同步（答题后自动上传）</label>
@@ -846,7 +848,7 @@
   async function fetchRemote() {
     if (SIMPLE) {
       const r = await api('/api/progress', { token: SY.token });
-      if (r.status === 401) throw new Error('登录已过期，请重新登录');
+      if (r.status === 401) { clearSY(); throw new Error('登录已过期，请重新登录'); }
       if (!r.ok) throw new Error('读取云端失败 HTTP ' + r.status);
       const j = await r.json();
       return { data: (j && j.data) || {} };
@@ -919,7 +921,7 @@
     }
     const div = document.createElement('div');
     div.className = 'sync-modal'; div.id = 'syncModal';
-    div.innerHTML = `<div class="sync-card"><button class="sync-x" data-act="syncClose">×</button><h2>云同步</h2><div class="sub">账号 + 进度同步 · InsForge</div><div id="syncBody"></div></div>`;
+    div.innerHTML = `<div class="sync-card"><button class="sync-x" data-act="syncClose">×</button><h2>云同步</h2><div class="sub">账号 + 进度同步 · ${SIMPLE ? '自托管' : 'InsForge'}</div><div id="syncBody"></div></div>`;
     document.body.appendChild(div);
     div.addEventListener('click', e => { if (e.target.id === 'syncModal') closeSync(); });
   }
