@@ -715,7 +715,7 @@
         <div class="field"><label>账号</label><input class="search" id="syName" placeholder="2–20 个字符，支持中文" autocomplete="username"></div>
         <div class="field"><label>密码</label><input class="search" id="syPass" type="password" placeholder="至少 6 位" autocomplete="current-password"></div>
         <div class="row" style="margin-top:14px"><button class="btn primary" data-act="${reg ? 'syncReg' : 'syncLogin'}">${reg ? '注册并进入' : '登录并进入'}</button></div>
-        <div class="tiny" style="margin-top:12px">账号仅用于本应用同步；密码仅以加盐哈希保存在同步服务端，本页不保存密码。登录后会自动合并本机和云端进度，不再需要选择方向。<br>同步服务：<b>${esc((CFG && CFG.url) || location.host)}</b></div>`;
+        <div class="tiny" style="margin-top:12px">账号仅用于本应用同步；密码仅以加盐哈希保存在同步服务端，本页不保存密码。登录后会自动合并本机和云端进度，不再需要选择方向。</div>`;
     } else {
       m.innerHTML = `<div class="sync-note">已连接：<b>${esc(SY.username || '账号')}</b><br>自动同步：<b>${syncStateText()}</b>。本机与云端按题目记录合并，已有的做题、速刷、错题和收藏不会被空进度覆盖。</div>
         <label class="switch" style="margin-top:14px"><input type="checkbox" id="liveSyncModal" ${SY.auto ? 'checked' : ''}>自动同步（答题后自动上传）</label>
