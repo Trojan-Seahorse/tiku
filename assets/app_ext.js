@@ -614,7 +614,7 @@
   /* ---------- 云同步 ---------- */
   const _NO_SYNC = location.protocol === 'file:';   // 单文件离线版不启用云同步；GitHub Pages 正常同步
   const CFG = _NO_SYNC ? null : (window.__TIKU_SYNC__ || null);
-  const SIMPLE = !!(CFG && CFG.mode === 'simple');   // 自托管极简同步（同源 /api）
+  const SIMPLE = !!(CFG && CFG.mode === 'simple');   // 极简同步（/api：Cloudflare Worker 为主，NAS 为备份）
   const SYNC_KEY = 'zf_tiku_sync_v1';
   /* 云端按题库分仓：data = { v:2, banks:{ <bankId>: 进度 } }；旧格式整份 data 视为执法证题库进度 */
   const BANK_ID = (DB.meta && DB.meta.id) || 'default';
@@ -627,7 +627,7 @@
   }
   let SY = { token: '', refresh: '', uid: '', username: '', exp: 0, ready: false, auto: true, syncing: false };
   try { SY = Object.assign(SY, JSON.parse(localStorage.getItem(SYNC_KEY) || '{}')); } catch (e) { }
-  // 换过后端（如 InsForge → 自托管）时，旧令牌无效，直接登出
+  // 换过后端（如 InsForge → 云端）时，旧令牌无效，直接登出
   if (SY.token && SY.backend !== (CFG ? CFG.url : '')) clearSY();
   function saveSY() { try { localStorage.setItem(SYNC_KEY, JSON.stringify({ token: SY.token, refresh: SY.refresh, uid: SY.uid, username: SY.username, exp: SY.exp || 0, auto: SY.auto !== false, backend: CFG ? CFG.url : '' })); } catch (e) { } }
   function clearSY() { SY = { token: '', refresh: '', uid: '', username: '', exp: 0, ready: false, auto: true, syncing: false }; try { localStorage.removeItem(SYNC_KEY); } catch (e) { } }
@@ -921,7 +921,7 @@
     }
     const div = document.createElement('div');
     div.className = 'sync-modal'; div.id = 'syncModal';
-    div.innerHTML = `<div class="sync-card"><button class="sync-x" data-act="syncClose">×</button><h2>云同步</h2><div class="sub">账号 + 进度同步 · ${SIMPLE ? '自托管' : 'InsForge'}</div><div id="syncBody"></div></div>`;
+    div.innerHTML = `<div class="sync-card"><button class="sync-x" data-act="syncClose">×</button><h2>云同步</h2><div class="sub">账号 + 进度同步 · ${SIMPLE ? '云端' : 'InsForge'}</div><div id="syncBody"></div></div>`;
     document.body.appendChild(div);
     div.addEventListener('click', e => { if (e.target.id === 'syncModal') closeSync(); });
   }
