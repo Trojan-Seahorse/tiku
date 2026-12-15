@@ -1,5 +1,5 @@
 {
- "default": "zhifazheng",
+ "default": "gongwei2026",
  "banks": [
   {
    "id": "chuanfang2026",
@@ -9,6 +9,15 @@
    "source": "医学在线考试系统",
    "version": "2026-12-10",
    "file": "banks/chuanfang2026/bank.json"
+  },
+  {
+   "id": "gongwei2026",
+   "name": "公卫医师定期考核题库",
+   "subtitle": "公共卫生 · 981 题",
+   "total": 981,
+   "source": "医学在线考试系统",
+   "version": "2026-12-15",
+   "file": "banks/gongwei2026/bank.json"
   },
   {
    "id": "zhifazheng",
