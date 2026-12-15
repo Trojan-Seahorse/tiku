@@ -355,6 +355,7 @@ function qCard(q, o) {
       <span class="t">${TYPE_NAME[q.type] || q.type}</span><span class="dot"></span>
       <span>${esc(q.ch)} · ${esc(q.kp)}</span>
       ${q.no ? '<span class="dot"></span><span>原题号 ' + q.no + '</span>' : ''}
+      ${q.gid ? '<span class="dot"></span><span>全局 ' + q.gid + '</span>' : ''}
       ${q.key ? '<span class="dot"></span><span class="key">重点</span>' : ''}
       ${S.wrong[q.id] ? '<span class="dot"></span><span style="color:var(--bad)">错过 ' + S.wrong[q.id] + ' 次</span>' : ''}
     </div>

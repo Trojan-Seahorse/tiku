@@ -490,7 +490,7 @@ kbd{font:inherit;font-size:11px;padding:1px 5px;border-radius:4px;border:1px sol
 
   var LS_CUR = 'tiku_current_bank';
   var IDB_NAME = 'tiku_banks_v1', STORE = 'banks';
-  var ASSETS = (window.__TIKU_ASSETS__ || { base: 'assets/app_base.js?v=0f7caf02', ext: 'assets/app_ext.js?v=0f7caf02' });
+  var ASSETS = (window.__TIKU_ASSETS__ || { base: 'assets/app_base.js?v=07c24f87', ext: 'assets/app_ext.js?v=07c24f87' });
   var MANIFEST_URL = (window.__TIKU_MANIFEST_URL__ || 'banks/manifest.json');
 
   /* ---------- IndexedDB：本地导入的题库包 ---------- */
@@ -632,7 +632,7 @@ kbd{font:inherit;font-size:11px;padding:1px 5px;border-radius:4px;border:1px sol
     }).join('');
     m.innerHTML =
       '<div class="bank-note" style="font-size:12.5px;color:var(--fg-2,#4a5568);line-height:1.8;margin-bottom:12px">' +
-      '每个题库的做题、速刷、错题、收藏、统计都单独保存，互不干扰；切换题库会重新载入页面。' +
+      '每个题库的进度单独保存；同一道题（全局编号 gid 相同）会自动共用做题 / 速刷进度。切换题库会重新载入页面。' +
       (state.current ? '当前题库：<b>' + esc((window.__BANK__ && window.__BANK__.meta && window.__BANK__.meta.name) || state.current) + '</b>' : '') +
       '</div>' +
       (rows || '<div class="bank-empty">还没有可用题库。<br>可以导入一个题库包（bank.json）。</div>') +
@@ -743,9 +743,10 @@ kbd{font:inherit;font-size:11px;padding:1px 5px;border-radius:4px;border:1px sol
       injectUI();
       return Promise.resolve();
     }
-    return Promise.all([getManifest(), idbAll()]).then(function (r) {
+    return Promise.all([getManifest(), idbAll(), getJSON('banks/gid_map.json').catch(function () { return null; })]).then(function (r) {
       state.manifest = r[0] || { banks: [] };
       state.local = r[1] || [];
+      window.__TIKU_GIDMAP__ = r[2] || null;   // 全局题目编号映射（跨题库共享进度）
       var id = state.current || state.manifest.default || ((state.manifest.banks[0] || {}).id) || ((state.local[0] || {}).id) || '';
       if (!id) { injectUI(); renderEmpty(''); return; }
       var entry = (state.manifest.banks || []).filter(function (b) { return b.id === id; })[0];

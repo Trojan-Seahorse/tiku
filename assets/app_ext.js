@@ -100,6 +100,50 @@
     S._progressMigrated = 1;
   }
   ensureProgress();
+
+  /* ---------- 全局编号 gid：同一道题在各题库之间共享做题/速刷进度 ---------- */
+  const GIDMAP = window.__TIKU_GIDMAP__ || null;
+  function gidShareApply(otherBanks, noSave) {
+    if (!GIDMAP) return false;
+    const cur = (DB.meta && DB.meta.id) || 'default';
+    const G = {};
+    const addState = (st, ent) => {
+      if (!st || !ent || !ent.map) return;
+      const mp = ent.map;
+      ['seen', 'right', 'star', 'done', 'fast', 'verified'].forEach(k => {
+        const o = st[k]; if (!o) return;
+        for (const id in o) { const g = mp[id]; if (g && o[id]) (G[g] = G[g] || {})[k] = 1; }
+      });
+      const w = st.wrong;
+      if (w) for (const id in w) { const g = mp[id]; if (!g) continue; const t = G[g] = G[g] || {}; t.wrong = Math.max(t.wrong || 0, w[id] || 0); }
+      const h = st.hist;
+      if (h) for (const id in h) { const g = mp[id]; if (!g || !h[id]) continue; const t = G[g] = G[g] || {}; if (!t.hist || (h[id].last || 0) > (t.hist.last || 0)) t.hist = h[id]; }
+    };
+    for (const bid in GIDMAP) {
+      const ent = GIDMAP[bid];
+      let st = null;
+      if (bid === cur) st = S;
+      else { try { st = JSON.parse(localStorage.getItem(ent.key || ('tiku_v1_' + bid)) || 'null'); } catch (e) { } }
+      addState(st, ent);
+      if (otherBanks && otherBanks[bid]) addState(otherBanks[bid], ent);
+    }
+    let changed = false;
+    ITEMS.forEach(q => {
+      if (!q.gid) return;
+      const s = G[q.gid]; if (!s) return;
+      if (s.seen && !S.seen[q.id]) { S.seen[q.id] = 1; changed = true; }
+      if (s.right != null && S.right[q.id] == null) { S.right[q.id] = s.right; changed = true; }
+      if (s.wrong && (S.wrong[q.id] || 0) < s.wrong) { S.wrong[q.id] = s.wrong; changed = true; }
+      if (s.hist && (!S.hist[q.id] || (s.hist.last || 0) > (S.hist[q.id].last || 0))) { S.hist[q.id] = s.hist; changed = true; }
+      if (s.star && !S.star[q.id]) { S.star[q.id] = 1; changed = true; }
+      if (s.done && !S.done[q.id]) { S.done[q.id] = 1; changed = true; }
+      if (s.fast && !S.fast[q.id]) { S.fast[q.id] = 1; changed = true; }
+      if (s.verified && !S.verified[q.id]) { S.verified[q.id] = 1; changed = true; }
+    });
+    if (changed && !noSave) save();
+    return changed;
+  }
+  gidShareApply();
   function progStats() {
     let done = 0, fast = 0, both = 0;
     for (const q of ITEMS) {
@@ -794,6 +838,7 @@
         S._progressMigrated = 0; ensureProgress(true);
         save(); SY.pulling = false;
       }
+      gidShareApply(banks, true);
       await pushRemote();
       S.syncedAt = Date.now();
       _save();
