@@ -721,6 +721,7 @@
         <label class="switch" style="margin-top:14px"><input type="checkbox" id="liveSyncModal" ${SY.auto ? 'checked' : ''}>自动同步（答题后自动上传）</label>
         <div class="row" style="margin-top:14px;flex-wrap:wrap">
           <button class="btn primary" data-act="syncNow">立即同步</button>
+          <button class="btn ghost" data-act="syncPw">修改密码</button>
           <button class="btn ghost" data-act="syncLogout">退出</button>
         </div>
         <div class="tiny" style="margin-top:12px">登录和每次答题都会自动执行“拉取云端 → 合并本机 → 上传合并结果”。</div>`;
@@ -845,6 +846,19 @@
       toast('失败：' + msg + '。本机进度不会丢失，可检查账号或重新注册。');
     }
   }
+  async function changePassword() {
+    const oldPw = window.prompt('请输入原密码');
+    if (oldPw === null) return;
+    const newPw = window.prompt('请输入新密码（至少 6 位）');
+    if (newPw === null) return;
+    if (newPw.length < 6) return toast('新密码至少 6 位');
+    try {
+      const r = await api('/api/password', { method: 'POST', token: SY.token, body: JSON.stringify({ oldPassword: oldPw, newPassword: newPw }) });
+      let j = {}; try { j = await r.json(); } catch (e) { }
+      if (!r.ok) throw new Error((j && (j.error || j.message)) || ('HTTP ' + r.status));
+      toast('密码已修改');
+    } catch (e) { toast('修改失败：' + (e.message || e)); }
+  }
   async function fetchRemote() {
     if (SIMPLE) {
       const r = await api('/api/progress', { token: SY.token });
@@ -933,6 +947,7 @@
     else if (act === 'syncLogin') doAuth('login');
     else if (act === 'syncReg') doAuth('reg');
     else if (act === 'syncNow') syncNow();
+    else if (act === 'syncPw') changePassword();
     else if (act === 'syncLogout') { clearSY(); syncStatus(''); syncRender(); toast('已退出云同步'); }
     else if (act === 'syncTab') { syncTab = b.dataset.tab === 'reg' ? 'reg' : 'login'; syncRender(); }
   });
