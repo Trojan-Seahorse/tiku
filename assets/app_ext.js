@@ -872,8 +872,12 @@
     } finally {
       syncBusy = false; SY.syncing = false; saveSY();
       if (synced) {
-        if (location.hash === '#home' || !location.hash) vHome();
-        else if (location.hash === '#stats') vStats();
+        // 只在“没有进行中的做题/考试/速刷会话”时重渲染，否则会把用户从做题界面踢回首页
+        const inSession = (typeof P !== 'undefined' && P) || (typeof E !== 'undefined' && E) || (typeof F !== 'undefined' && F);
+        if (!inSession) {
+          if (location.hash === '#home' || !location.hash) vHome();
+          else if (location.hash === '#stats') vStats();
+        }
       }
       try { syncRender(); } catch (e) { }
       if (syncQueued) { syncQueued = false; setTimeout(() => syncNow({ silent: true }), 250); }
