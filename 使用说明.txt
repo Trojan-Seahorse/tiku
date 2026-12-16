@@ -2,7 +2,7 @@
 ====================================
 
 在线版：https://trojan-seahorse.github.io/tiku/   （主站，打开即用）
-云同步：https://tiku-sync.trojan-tiku.workers.dev（Cloudflare Worker + D1；站点在 GitHub Pages，IPv4 可达）
+云同步：https://tiku-sync.pages.dev（Cloudflare + D1；备用 tiku-sync.trojan-tiku.workers.dev；站点在 GitHub Pages，IPv4 可达）
 离线版：双击「单文件/执法证题库.html」，无需联网、无需安装；
         手机把该文件发过去（微信 / QQ / 邮件）后用浏览器打开即可。
 

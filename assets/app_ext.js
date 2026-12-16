@@ -672,7 +672,13 @@
   let SY = { token: '', refresh: '', uid: '', username: '', exp: 0, ready: false, auto: true, syncing: false };
   try { SY = Object.assign(SY, JSON.parse(localStorage.getItem(SYNC_KEY) || '{}')); } catch (e) { }
   // 换过后端（如 InsForge → 云端）时，旧令牌无效，直接登出
-  if (SY.token && SY.backend !== (CFG ? CFG.url : '')) clearSY();
+  // 同一后端的备用域名（pages.dev / workers.dev）互通，不登出
+  const SYNC_URLS = (function () {
+    if (!CFG || !CFG.url) return [];
+    const a = [CFG.url].concat(CFG.fallback || []);
+    return a.filter(function (x, i) { return x && a.indexOf(x) === i; });
+  })();
+  if (SY.token && SYNC_URLS.indexOf(SY.backend) === -1) clearSY();
   function saveSY() { try { localStorage.setItem(SYNC_KEY, JSON.stringify({ token: SY.token, refresh: SY.refresh, uid: SY.uid, username: SY.username, exp: SY.exp || 0, auto: SY.auto !== false, backend: CFG ? CFG.url : '' })); } catch (e) { } }
   function clearSY() { SY = { token: '', refresh: '', uid: '', username: '', exp: 0, ready: false, auto: true, syncing: false }; try { localStorage.removeItem(SYNC_KEY); } catch (e) { } }
   function jwtExp(t) { try { let p = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); p += '='.repeat((4 - p.length % 4) % 4); const j = JSON.parse(atob(p)); return j.exp || 0; } catch (e) { return 0; } }
@@ -732,10 +738,23 @@
     return sha256Hex(s);
   }
   async function emailOf(name) { return 'u' + (await sha(name.trim().toLowerCase())).slice(0, 24) + '@tiku.local'; }
+  let API_URL = SYNC_URLS.length ? SYNC_URLS[0] : '';   // 当前可用的后端地址（失败自动换下一个）
   function api(path, opt) {
     opt = opt || {};
     const headers = Object.assign({ 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (opt.token || (SIMPLE ? '' : CFG.anon)) }, opt.headers || {});
-    return fetch(CFG.url + path, Object.assign({}, opt, { headers }));
+    const urls = SYNC_URLS.length ? [API_URL].concat(SYNC_URLS.filter(u => u !== API_URL)) : [CFG.url];
+    // 依次尝试各地址：仅对“网络层失败”（fetch 抛错 / DNS 污染）换下一个；HTTP 有响应就直接返回
+    return (async function () {
+      let lastErr = null;
+      for (const u of urls) {
+        try {
+          const r = await fetch(u + path, Object.assign({}, opt, { headers }));
+          API_URL = u;
+          return r;
+        } catch (e) { lastErr = e; }
+      }
+      throw lastErr || new Error('网络错误');
+    })();
   }
   async function authCall(path, body) {
     const r = await api(path, { method: 'POST', body: JSON.stringify(body) });
@@ -888,6 +907,7 @@
     } catch (e) {
       let msg = e && e.message ? e.message : '网络错误';
       if (/invalid credentials/i.test(msg)) msg = '账号或密码不正确';
+      else if (/fetch|network|load failed|failed to fetch/i.test(msg)) msg = '无法连接同步服务器（网络不通或被拦截）。请检查网络后重试';
       toast('失败：' + msg + '。本机进度不会丢失，可检查账号或重新注册。');
     }
   }

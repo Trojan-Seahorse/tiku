@@ -4,7 +4,7 @@
 同一道题（全局编号 gid 相同）在多个题库之间共享做题 / 速刷进度；可离线使用，支持跨设备云同步。
 
 - 主站：**https://trojan-seahorse.github.io/tiku/**
-- 云同步：Cloudflare Worker `https://tiku-sync.trojan-tiku.workers.dev`（D1 存储；站点在 GitHub Pages，IPv4 可达）
+- 云同步：Cloudflare Pages Functions `https://tiku-sync.pages.dev`（主；备用 `https://tiku-sync.trojan-tiku.workers.dev`），D1 存储；站点在 GitHub Pages
 - 离线版：`单文件/<题库名>.html`，双击即可用
 
 当前已装载：**公卫医师定期考核题库**（981 题）、**2026年传防科试卷**（380 题）、**执法证题库**（1662 题）。
@@ -26,7 +26,7 @@
 
 ## 云同步说明
 
-- 站点静态托管在 GitHub Pages，同步后端是 Cloudflare Worker + D1（`tiku-sync.trojan-tiku.workers.dev`），纯 HTTPS，IPv4 可达
+- 站点静态托管在 GitHub Pages，同步后端是 Cloudflare Pages Functions + D1（`tiku-sync.pages.dev`，备用 workers.dev），纯 HTTPS，IPv4 可达；前端会自动切换可用地址
 - 注册/登录后自动「拉取云端 → 合并本机 → 上传」，按题库分仓，互不覆盖
 - 同一道题在 A 题库做过 / 速刷过，切到含该题的 B 题库也会显示为已做（按 gid 合并）
 
